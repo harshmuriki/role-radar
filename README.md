@@ -37,14 +37,16 @@ The command prints the detected ATS, the fetched job count, and a small role sam
 
 ## Private access
 
-The dashboard uses Supabase Auth. Sign up on the site, then grant that account access from your laptop:
+The dashboard authenticates through Supabase Auth using the dedicated Pocket ID custom OIDC provider `custom:pocket-id`. Configure the provider in self-hosted Supabase Auth and register its callback URL (`https://<supabase-domain>/auth/v1/callback`) in the dedicated Pocket ID client. Allow the frontend origin in Supabase Auth's redirect allow list.
+
+Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in Vercel. Keep `SUPABASE_SECRET_KEY` server-side for the local worker and access-management script; never expose it to browser code.
+
+Only emails in `role_radar_allowed_emails` can use Role Radar, and row-level security keeps each account scoped to its own data. Add an approved user from your local environment with:
 
 ```bash
 export SUPABASE_SECRET_KEY="your-sb-secret-key"
 conda run -n role-radar python grant_access.py your-email@example.com
 ```
-
-Only users added to `role_radar_admins` can read runs or jobs.
 
 ## Deploy
 
