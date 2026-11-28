@@ -12,6 +12,7 @@ create table if not exists public.role_radar_job_marks (
 
 alter table public.role_radar_job_marks enable row level security;
 grant select, insert, update, delete on public.role_radar_job_marks to authenticated;
+revoke all on public.role_radar_job_marks from anon;
 
 drop policy if exists "Allowed users manage own job marks" on public.role_radar_job_marks;
 create policy "Allowed users manage own job marks"
