@@ -50,7 +50,30 @@ class PublishBatchTests(unittest.TestCase):
         rec = Recorder()
         create_client.return_value = rec
         generate_jobs.publish_to_supabase([fake_job(i) for i in range(176)], source_count=1, fetched_count=176)
-        self.assertEqual(rec.upserts, [50, 50, 50, 26])
+        self.assertEqual(rec.upserts, [20] * 8 + [16])
+
+
+
+class RetryTests(unittest.TestCase):
+    @patch("generate_jobs.time.sleep")
+    def test_retries_dropped_connections_then_succeeds(self, _sleep):
+        import httpx
+        calls = []
+        def flaky():
+            calls.append(1)
+            if len(calls) < 3:
+                raise httpx.ReadError("bad record mac")
+            return "ok"
+        self.assertEqual(generate_jobs.with_retries(flaky), "ok")
+        self.assertEqual(len(calls), 3)
+
+    @patch("generate_jobs.time.sleep")
+    def test_gives_up_after_the_last_attempt(self, _sleep):
+        import httpx
+        def broken():
+            raise httpx.ReadError("down")
+        with self.assertRaises(httpx.ReadError):
+            generate_jobs.with_retries(broken)
 
 
 if __name__ == "__main__":
