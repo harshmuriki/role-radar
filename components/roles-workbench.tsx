@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, LoaderCircle, Radar, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
-import {
+import { fitOf, type FitView, locationRegions,
   DEFAULT_ROLE_FILTERS,
   ROLE_TYPES,
   classifyRole,
@@ -39,11 +39,12 @@ type Props = {
   onRefresh: () => void;
 };
 
-const AGES: { value: number; label: string }[] = [{ value: 1, label: "1d" }, { value: 3, label: "3d" }, { value: 7, label: "7d" }, { value: 14, label: "14d" }];
+const AGES: { value: number; label: string }[] = [{ value: 7, label: "7d" }, { value: 30, label: "30d" }, { value: 60, label: "60d" }, { value: 90, label: "90d" }];
 const WORKPLACES: { value: Workplace; label: string }[] = [{ value: "any", label: "Any" }, { value: "remote", label: "Remote" }, { value: "onsite", label: "On-site" }];
 const STATUSES: { value: StatusView; label: string }[] = [
   { value: "active", label: "Active" }, { value: "new", label: "New (≤3 days)" }, { value: "saved", label: "Saved" }, { value: "applied", label: "Applied" }, { value: "hidden", label: "Hidden" },
 ];
+const FITS: { value: FitView; label: string }[] = [{ value: "yes", label: "Good fit" }, { value: "no", label: "Not a fit" }, { value: "unrated", label: "Not rated yet" }];
 const GROUPS: { value: GroupBy; label: string }[] = [{ value: "day", label: "By day" }, { value: "company", label: "By company" }];
 const PREFS_KEY = "role-radar:roles-view";
 
@@ -54,7 +55,12 @@ function loadPrefs(): Prefs {
   try {
     const stored = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!stored) return fallback;
-    return { filters: { ...DEFAULT_ROLE_FILTERS, ...stored.filters, query: "" }, groupBy: stored.groupBy === "company" ? "company" : "day" };
+    const filters = { ...DEFAULT_ROLE_FILTERS, ...stored.filters, query: "" };
+    // Older saved preferences used 1/3/7/14-day windows; snap them onto the current choices.
+    if (!AGES.some((age) => age.value === filters.maxAge)) filters.maxAge = DEFAULT_ROLE_FILTERS.maxAge;
+    if (!Array.isArray(filters.locations)) filters.locations = [];
+    if (!Array.isArray(filters.fits)) filters.fits = DEFAULT_ROLE_FILTERS.fits;
+    return { filters, groupBy: stored.groupBy === "company" ? "company" : "day" };
   } catch {
     return fallback;
   }
@@ -66,6 +72,7 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
   const [filters, setFilters] = useState<RoleFilters>(DEFAULT_ROLE_FILTERS);
   const [groupBy, setGroupBy] = useState<GroupBy>("day");
   const [companyQuery, setCompanyQuery] = useState("");
+  const [locationQuery, setLocationQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [railOpen, setRailOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -87,7 +94,7 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
 
   // A drill-down from the Sources tab should show every matching role, so clear rail filters that could hide them.
   useEffect(() => {
-    if (drill) setFilters((current) => ({ ...current, query: "", types: [], companies: [], status: "active", maxAge: Math.max(current.maxAge, 14) }));
+    if (drill) setFilters((current) => ({ ...current, query: "", types: [], companies: [], locations: [], fits: [], status: "active", maxAge: 90 }));
   }, [drill]);
 
   const update = (patch: Partial<RoleFilters>) => setFilters((current) => ({ ...current, ...patch }));
@@ -103,6 +110,7 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
     const base = scoped.filter((job) => matchesRoleFilters(job, filters, marks, "status"));
     return Object.fromEntries(STATUSES.map(({ value }) => [value, base.filter((job) => matchesRoleFilters(job, { ...filters, status: value }, marks)).length])) as Record<StatusView, number>;
   }, [scoped, filters, marks]);
+  const fitCounts = useMemo(() => countBy(scoped.filter((job) => matchesRoleFilters(job, filters, marks, "fits")), (job) => fitOf(job)), [scoped, filters, marks]);
   const typeCounts = useMemo(() => countBy(scoped.filter((job) => matchesRoleFilters(job, filters, marks, "types")), (job) => classifyRole(job)), [scoped, filters, marks]);
   const companyCounts = useMemo(() => countBy(scoped.filter((job) => matchesRoleFilters(job, filters, marks, "companies")), (job) => job.company), [scoped, filters, marks]);
   const companyNames = useMemo(() => {
@@ -111,6 +119,21 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
       .filter((name) => name.toLowerCase().includes(needle))
       .sort((a, b) => Number(filters.companies.includes(b)) - Number(filters.companies.includes(a)) || (companyCounts.get(b) ?? 0) - (companyCounts.get(a) ?? 0) || a.localeCompare(b));
   }, [jobs, companyQuery, companyCounts, filters.companies]);
+  const locationCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const job of scoped.filter((item) => matchesRoleFilters(item, filters, marks, "locations"))) {
+      for (const region of locationRegions(job.location, job.remote)) counts.set(region, (counts.get(region) ?? 0) + 1);
+    }
+    return counts;
+  }, [scoped, filters, marks]);
+  const locationNames = useMemo(() => {
+    const needle = locationQuery.trim().toLowerCase();
+    const all = new Set<string>(filters.locations);
+    for (const job of jobs) for (const region of locationRegions(job.location, job.remote)) all.add(region);
+    return [...all]
+      .filter((name) => name.toLowerCase().includes(needle))
+      .sort((a, b) => Number(filters.locations.includes(b)) - Number(filters.locations.includes(a)) || (locationCounts.get(b) ?? 0) - (locationCounts.get(a) ?? 0) || a.localeCompare(b));
+  }, [jobs, locationQuery, locationCounts, filters.locations]);
 
   // Keep a role selected on wide screens so the detail pane is never empty when roles exist.
   useEffect(() => {
@@ -155,6 +178,9 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
   const activeChips: { key: string; label: string; clear: () => void }[] = [];
   if (drill) activeChips.push({ key: "drill", label: `${DRILL_LABEL[drill.kind]}: ${drill.value}`, clear: onClearDrill });
   if (typesActive) activeChips.push({ key: "types", label: `Type: ${filters.types.map((id) => roleType(id).name).join(", ")}`, clear: () => update({ types: [] }) });
+  const fitsActive = filters.fits.length > 0 && filters.fits.length < FITS.length;
+  if (fitsActive) activeChips.push({ key: "fits", label: `Fit: ${filters.fits.map((f) => FITS.find((x) => x.value === f)?.label).join(", ")}`, clear: () => update({ fits: [] }) });
+  for (const region of filters.locations) activeChips.push({ key: `loc-${region}`, label: `Location: ${region}`, clear: () => update({ locations: filters.locations.filter((r) => r !== region) }) });
   for (const company of filters.companies) activeChips.push({ key: `co-${company}`, label: `Company: ${company}`, clear: () => update({ companies: filters.companies.filter((c) => c !== company) }) });
   if (filters.query) activeChips.push({ key: "q", label: `Search: ${filters.query}`, clear: () => update({ query: "" }) });
 
@@ -179,6 +205,17 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
         </section>
 
         <section>
+          <h3>Research fit <button className="linkish" onClick={() => update({ fits: [] })}>All</button></h3>
+          <div className="opts">
+            {FITS.map(({ value, label }) => (
+              <button key={value} className="opt" aria-pressed={filters.fits.includes(value)} onClick={() => update({ fits: toggleIn(filters.fits, value) })}>
+                <span className="box" /><span className={`swatch fit-${value}`} /><span className="lbl">{label}</span><span className="ct">{fitCounts.get(value) ?? 0}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section>
           <h3>Role type <button className="linkish" onClick={() => update({ types: [] })}>All</button></h3>
           <div className="opts">
             {ROLE_TYPES.map((type) => (
@@ -186,6 +223,18 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
                 <span className="box" /><span className="swatch" style={{ background: type.color }} /><span className="lbl">{type.name}</span><span className="ct">{typeCounts.get(type.id) ?? 0}</span>
               </button>
             ))}
+          </div>
+        </section>
+
+        <section>
+          <h3>Location {filters.locations.length > 0 && <button className="linkish" onClick={() => update({ locations: [] })}>Clear</button>}</h3>
+          <label className="search rail-search"><input value={locationQuery} onChange={(event) => setLocationQuery(event.target.value)} placeholder="Filter locations" aria-label="Filter locations" /></label>
+          <div className="opts company-opts">
+            {locationNames.length ? locationNames.map((name) => (
+              <button key={name} className="opt" aria-pressed={filters.locations.includes(name)} onClick={() => update({ locations: toggleIn(filters.locations, name) })}>
+                <span className="box" /><span className="lbl">{name}</span><span className="ct">{locationCounts.get(name) ?? 0}</span>
+              </button>
+            )) : <p className="muted">No locations match.</p>}
           </div>
         </section>
 
@@ -274,6 +323,7 @@ function RoleRow({ job, mark, isNew, selected, showAge, onSelect }: { job: RoleJ
         <span className="role-meta"><b>{job.company}</b> · {shortLocation(job.location)}{job.department ? ` · ${job.department}` : ""}</span>
       </span>
       <span className="role-side">
+        {job.fit === "yes" && <span className="pill fit" title={job.fitReason ?? undefined}>Fit</span>}
         {mark === "saved" && <span className="pill saved">Saved</span>}
         {mark === "applied" && <span className="pill applied">Applied</span>}
         {job.remote && <span className="pill remote">Remote</span>}
@@ -301,6 +351,7 @@ function RoleDetail({ job, mark, onMark, onBack }: { job: RoleJob; mark?: MarkSt
         <dt>Location</dt><dd>{job.location || "Not listed"}{job.remote && <span className="pill remote">Remote</span>}</dd>
         {job.department && <><dt>Team</dt><dd>{job.department}</dd></>}
         {job.employmentType && <><dt>Type</dt><dd>{job.employmentType}</dd></>}
+        {job.fit && <><dt>Fit</dt><dd><span className={job.fit === "yes" ? "pill fit" : "pill nofit"}>{job.fit === "yes" ? "Good fit" : "Not a fit"}</span>{job.fitReason && <span className="fit-reason">{job.fitReason}</span>}</dd></>}
         <dt>Role type</dt><dd><TypePill job={job} full /></dd>
         <dt>Source</dt><dd>{job.ats}</dd>
       </dl>

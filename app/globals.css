@@ -132,6 +132,12 @@ kbd { font: 500 10px var(--mono); border: 1px solid var(--line); border-bottom-w
 .pill.remote { background: var(--mint); color: var(--teal-dark); }
 .pill.saved { background: var(--saved-bg); color: var(--saved); }
 .pill.applied { background: var(--applied-bg); color: var(--applied); }
+.pill.fit { background: var(--applied-bg); color: var(--applied); }
+.pill.nofit { background: var(--soft); color: var(--ink-muted); }
+.fit-reason { display: block; margin-top: 4px; color: var(--ink-muted); font-size: 12.5px; line-height: 1.45; }
+.swatch.fit-yes { background: var(--applied); }
+.swatch.fit-no { background: var(--ink-muted); }
+.swatch.fit-unrated { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
 .pill.type { background: var(--soft); color: var(--ink-muted); }
 
 .detail { border-left: 1px solid var(--line); background: var(--surface); overflow-y: auto; min-width: 0; }

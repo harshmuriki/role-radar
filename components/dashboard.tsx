@@ -82,6 +82,8 @@ export function Dashboard() {
           postedDaysAgo: job.posted_days_ago,
           url: job.url,
           description: job.description,
+          fit: job.fit ?? null,
+          fitReason: job.fit_reason ?? null,
         })),
       );
     } catch {

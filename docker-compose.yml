@@ -24,6 +24,9 @@ services:
       - POLL_INTERVAL_SECONDS
       - SCAN_TIMEOUT_SECONDS
       - MAX_BACKOFF_SECONDS
+      - OPENAI_API_KEY
+      - OPENAI_FIT_MODEL
+      - ROLE_RADAR_FIT_PROFILE
     restart: unless-stopped
     stop_grace_period: 20s
     volumes:
