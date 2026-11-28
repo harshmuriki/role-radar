@@ -11,11 +11,15 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  X,
 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { CompanyManager } from "@/components/company-manager";
+import { CompanyManager, type EditRequest } from "@/components/company-manager";
+import { SourcesTable } from "@/components/sources-table";
+import { useCompanies } from "@/components/use-companies";
+import { jobMatchesFilter, type Company, type JobFilter } from "@/lib/sources";
 import { scanStatusMessage, type ScanRequestResult } from "@/lib/scan-request";
 import { accessDeniedMessage, signUpSuccessMessage } from "@/lib/access";
 
@@ -56,6 +60,10 @@ export function Dashboard() {
   const [authBusy, setAuthBusy] = useState(false);
   const [scanBusy, setScanBusy] = useState(false);
   const [scanMessage, setScanMessage] = useState("");
+  const [tab, setTab] = useState<"roles" | "sources">("roles");
+  const [jobFilter, setJobFilter] = useState<JobFilter | null>(null);
+  const [editRequest, setEditRequest] = useState<EditRequest>(null);
+  const companiesState = useCompanies(Boolean(session && accessAllowed));
 
   const loadPipeline = useCallback(async () => {
     setLoading(true);
@@ -130,11 +138,21 @@ export function Dashboard() {
 
   const jobs = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return jobsData;
     return jobsData.filter((job) =>
-      `${job.title} ${job.company} ${job.location} ${job.department}`.toLowerCase().includes(needle),
+      jobMatchesFilter(job, jobFilter) &&
+      (!needle || `${job.title} ${job.company} ${job.location} ${job.department}`.toLowerCase().includes(needle)),
     );
-  }, [jobsData, query]);
+  }, [jobsData, query, jobFilter]);
+
+  function showJobsFor(filter: JobFilter) {
+    setJobFilter(filter);
+    setQuery("");
+    setTab("roles");
+  }
+
+  function editCompany(company: Company) {
+    setEditRequest({ company, nonce: Date.now() });
+  }
 
   async function authenticate(event: FormEvent) {
     event.preventDefault();
@@ -247,15 +265,24 @@ export function Dashboard() {
         </section>
 
         <section className="workspace">
-          <CompanyManager />
+          <CompanyManager state={companiesState} editRequest={editRequest} />
 
           <section className="results-panel" aria-labelledby="roles-heading">
             <div className="results-heading">
-              <div><p className="eyebrow">Matching positions</p><h2 id="roles-heading">Latest opportunities <span>{loading ? "" : `(${jobs.length})`}</span></h2></div>
-              <div className="results-actions"><label className="search"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search roles" aria-label="Search results" /></label><button className="icon-button" onClick={() => void loadPipeline()} disabled={loading} aria-label="Refresh pipeline"><RefreshCw className={loading ? "spin" : ""} size={17} /></button></div>
+              <div>
+                <div className="tabs" role="tablist" aria-label="Dashboard views">
+                  <button role="tab" aria-selected={tab === "roles"} className={tab === "roles" ? "active" : ""} onClick={() => setTab("roles")}>Matching positions</button>
+                  <button role="tab" aria-selected={tab === "sources"} className={tab === "sources" ? "active" : ""} onClick={() => setTab("sources")}>Sources <span>{companiesState.companies.length}</span></button>
+                </div>
+                <h2 id="roles-heading">{tab === "roles" ? <>Latest opportunities <span>{loading ? "" : `(${jobs.length})`}</span></> : "Tracked companies, links and keywords"}</h2>
+              </div>
+              {tab === "roles" && <div className="results-actions"><label className="search"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search roles" aria-label="Search results" /></label><button className="icon-button" onClick={() => void loadPipeline()} disabled={loading} aria-label="Refresh pipeline"><RefreshCw className={loading ? "spin" : ""} size={17} /></button></div>}
             </div>
 
-            {loading ? <div className="empty-state"><LoaderCircle className="spin" /><p>Loading current job data…</p></div> : jobs.length ? <div className="table-wrap"><table><thead><tr><th>Position</th><th>Company</th><th>Location</th><th>Posted</th><th aria-label="Open job" /></tr></thead><tbody>{jobs.map((job) => <tr key={job.id}><td><a href={job.url} target="_blank" rel="noreferrer" className="job-title">{job.title}</a><span className="job-meta">{job.department || job.employmentType || job.ats}</span></td><td><span className="company-cell">{job.company}</span></td><td><span className="location-cell"><MapPin size={14} />{job.location || "Location not listed"}</span>{job.remote && <span className="remote-tag">Remote</span>}</td><td><strong className="posted-date">{formatPosted(job)}</strong></td><td><a className="open-link" href={job.url} target="_blank" rel="noreferrer" aria-label={`Open ${job.title} at ${job.company}`}><ArrowUpRight size={17} /></a></td></tr>)}</tbody></table></div> : <div className="empty-state"><Radar size={32} /><h3>{query ? "No roles match that search" : "No roles in this scan yet"}</h3><p>{query ? "Try a different job title, company, or location." : "Publish a local scan to bring the latest matches here."}</p></div>}
+            {tab === "sources" ? <SourcesTable state={companiesState} jobs={jobsData} onFilterJobs={showJobsFor} onEdit={editCompany} /> : <>
+            {jobFilter && <div className="active-filter"><span>{jobFilter.kind === "company" ? "Company" : jobFilter.kind === "keyword" ? "Title contains" : "Location contains"}: <strong>{jobFilter.value}</strong></span><button onClick={() => setJobFilter(null)} aria-label="Clear filter"><X size={14} />Clear</button></div>}
+            {loading ? <div className="empty-state"><LoaderCircle className="spin" /><p>Loading current job data…</p></div> : jobs.length ? <div className="table-wrap"><table><thead><tr><th>Position</th><th>Company</th><th>Location</th><th>Posted</th><th aria-label="Open job" /></tr></thead><tbody>{jobs.map((job) => <tr key={job.id}><td><a href={job.url} target="_blank" rel="noreferrer" className="job-title">{job.title}</a><span className="job-meta">{job.department || job.employmentType || job.ats}</span></td><td><span className="company-cell">{job.company}</span></td><td><span className="location-cell"><MapPin size={14} />{job.location || "Location not listed"}</span>{job.remote && <span className="remote-tag">Remote</span>}</td><td><strong className="posted-date">{formatPosted(job)}</strong></td><td><a className="open-link" href={job.url} target="_blank" rel="noreferrer" aria-label={`Open ${job.title} at ${job.company}`}><ArrowUpRight size={17} /></a></td></tr>)}</tbody></table></div> : <div className="empty-state"><Radar size={32} /><h3>{query || jobFilter ? "No roles match that search" : "No roles in this scan yet"}</h3><p>{query || jobFilter ? "Try a different job title, company, or location." : "Publish a local scan to bring the latest matches here."}</p></div>}
+            </>}
           </section>
         </section>
       </div>
