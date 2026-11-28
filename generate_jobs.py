@@ -26,6 +26,7 @@ DEFAULT_FILTERS = ROOT / "data" / "filters.json"
 DEFAULT_OUTPUT = ROOT / "public" / "jobs.json"
 DEFAULT_PIPELINE = ROOT / "public" / "pipeline.json"
 DEFAULT_SUPABASE_URL = "https://supabase.harshmuriki.com"
+UPSERT_BATCH_SIZE = 50
 LOCALE_PATH = re.compile(r"^(https://[^/]+\.myworkdayjobs\.com)/(?:[a-z]{2}(?:-[A-Z]{2})?)/([^/?#]+)", re.I)
 WORKDAY_URL = re.compile(r"^https://[^.]+\.wd\d+\.myworkdayjobs\.com/", re.I)
 POSTED_DAYS = re.compile(r"posted\s+(\d+)\+?\s+days?\s+ago", re.I)
@@ -289,8 +290,10 @@ def publish_to_supabase(
         }
         for job in jobs
     ]
-    if rows:
-        client.table("role_radar_jobs").upsert(rows, on_conflict="user_id,id").execute()
+    # Upload in batches: one request with every job and its full description can
+    # exceed the reverse proxy's body limit (HTTP 413) in front of Supabase.
+    for start in range(0, len(rows), UPSERT_BATCH_SIZE):
+        client.table("role_radar_jobs").upsert(rows[start:start + UPSERT_BATCH_SIZE], on_conflict="user_id,id").execute()
     (
         client.table("role_radar_jobs")
         .delete()
