@@ -1,4 +1,9 @@
-"""Grant a signed-in Supabase user access to the private Role Radar dashboard."""
+"""Manage who may use the private Role Radar dashboard.
+
+Access is keyed by email in role_radar_allowed_emails (checked by the
+role_radar_access_allowed() RPC and every RLS policy), so a person can be
+approved before they first sign in with Pocket ID.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +14,7 @@ from pathlib import Path
 from supabase import create_client
 
 DEFAULT_SUPABASE_URL = "https://xcijdgzgecnizcwskzcb.supabase.co"
+TABLE = "role_radar_allowed_emails"
 
 
 def load_local_env() -> None:
@@ -24,20 +30,31 @@ def load_local_env() -> None:
 
 def main() -> None:
     load_local_env()
-    parser = argparse.ArgumentParser()
-    parser.add_argument("email", help="Email address of a user who has already signed up")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("email", nargs="?", help="Email address to approve (or revoke with --revoke)")
+    parser.add_argument("--revoke", action="store_true", help="Remove the email's access instead of granting it.")
+    parser.add_argument("--list", action="store_true", help="Print every approved email.")
     args = parser.parse_args()
+    if not args.list and not args.email:
+        parser.error("an email is required unless --list is given")
+
     secret_key = os.getenv("SUPABASE_SECRET_KEY")
     if not secret_key:
         raise RuntimeError("SUPABASE_SECRET_KEY is required.")
     client = create_client(os.getenv("SUPABASE_URL", DEFAULT_SUPABASE_URL), secret_key)
-    users_response = client.auth.admin.list_users()
-    users = users_response.users if hasattr(users_response, "users") else users_response
-    user = next((item for item in users if item.email and item.email.lower() == args.email.lower()), None)
-    if not user:
-        raise ValueError(f"No signed-up Supabase user found for {args.email}.")
-    client.table("role_radar_admins").upsert({"user_id": str(user.id)}).execute()
-    print(f"Granted Role Radar access to {args.email}.")
+
+    if args.list:
+        for row in client.table(TABLE).select("email, created_at").order("created_at").execute().data:
+            print(f"{row['email']}\t{row['created_at']}")
+        return
+
+    email = args.email.strip().lower()
+    if args.revoke:
+        client.table(TABLE).delete().eq("email", email).execute()
+        print(f"Revoked Role Radar access for {email}.")
+    else:
+        client.table(TABLE).upsert({"email": email}).execute()
+        print(f"Granted Role Radar access to {email}. They can now sign in with Pocket ID.")
 
 
 if __name__ == "__main__":

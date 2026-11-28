@@ -18,7 +18,7 @@ class PrivateWorkerTests(unittest.TestCase):
         source = Path("generate_jobs.py").read_text()
         self.assertIn('.eq("user_id", user_id)', source)
         self.assertIn('select("id, user_id")', source)
-        self.assertIn('run_scan(request["user_id"])', source)
+        self.assertIn('.eq("status", "queued")\n        .eq("user_id", user_id)', source)
         self.assertIn('on_conflict="user_id,id"', source)
         self.assertIn('.delete()\n        .eq("user_id", user_id)', source)
 

@@ -192,12 +192,22 @@ def worker_user_id(client: Client) -> str:
     email = os.getenv("ROLE_RADAR_USER_EMAIL")
     if not email:
         raise RuntimeError("ROLE_RADAR_USER_EMAIL is required for a local worker.")
-    users = client.auth.admin.list_users()
-    users = users.users if hasattr(users, "users") else users
-    user = next((item for item in users if item.email and item.email.lower() == email.lower()), None)
+    user = find_auth_user(client, email)
     if not user:
-        raise RuntimeError(f"No Supabase user found for {email}.")
+        raise RuntimeError(f"No Supabase user found for {email}. Sign in to the dashboard once with that email first.")
     return str(user.id)
+
+
+def find_auth_user(client: Client, email: str) -> Any | None:
+    """Look up a Supabase Auth user by email, paging through every account."""
+    page = 1
+    while True:
+        response = client.auth.admin.list_users(page=page, per_page=200)
+        users = response.users if hasattr(response, "users") else response
+        match = next((item for item in users if item.email and item.email.lower() == email.lower()), None)
+        if match or len(users) < 200:
+            return match
+        page += 1
 
 
 def scraper_for(url: str, company_name: str, needs_description: bool, ats_type: str | None = None, ats_slug: str | None = None):
@@ -289,15 +299,20 @@ def publish_to_supabase(
     print(f"Published scan {run_id} to Supabase.")
 
 
-def process_queued_tests() -> None:
+def supabase_admin_client() -> Client:
     secret_key = os.getenv("SUPABASE_SECRET_KEY")
     if not secret_key:
-        return
-    client: Client = create_client(os.getenv("SUPABASE_URL", DEFAULT_SUPABASE_URL), secret_key)
+        raise RuntimeError("SUPABASE_SECRET_KEY is required for a local worker.")
+    return create_client(os.getenv("SUPABASE_URL", DEFAULT_SUPABASE_URL), secret_key)
+
+
+def process_queued_tests(client: Client, user_id: str) -> int:
+    """Run source tests queued by this worker's account only. Returns how many ran."""
     tests = (
         client.table("role_radar_company_tests")
         .select("id, user_id, company_id, role_radar_companies(name, careers_url, ats_type, ats_slug)")
         .eq("status", "queued")
+        .eq("user_id", user_id)
         .execute()
         .data
     )
@@ -306,36 +321,60 @@ def process_queued_tests() -> None:
         try:
             jobs = scraper_for(source["careers_url"], source["name"], False, source.get("ats_type"), source.get("ats_slug")).fetch()
             sample = [{"title": job.title, "location": job.location} for job in jobs[:5]]
-            client.table("role_radar_company_tests").update({"status": "passed", "fetched_count": len(jobs), "sample_jobs": sample, "tested_at": datetime.now(UTC).isoformat()}).eq("id", test["id"]).execute()
-            print(f"Test passed for {source['name']}: {len(jobs)} jobs")
+            client.table("role_radar_company_tests").update({"status": "passed", "fetched_count": len(jobs), "sample_jobs": sample, "tested_at": datetime.now(UTC).isoformat()}).eq("id", test["id"]).eq("user_id", user_id).execute()
+            print(f"Test passed for {source['name']}: {len(jobs)} jobs", flush=True)
         except Exception as exc:
-            client.table("role_radar_company_tests").update({"status": "failed", "error": str(exc), "tested_at": datetime.now(UTC).isoformat()}).eq("id", test["id"]).execute()
-            print(f"Test failed for {source['name']}: {exc}")
+            client.table("role_radar_company_tests").update({"status": "failed", "error": str(exc), "tested_at": datetime.now(UTC).isoformat()}).eq("id", test["id"]).eq("user_id", user_id).execute()
+            print(f"Test failed for {source['name']}: {exc}", flush=True)
+    return len(tests)
 
 
-def process_queued_scans(run_scan: Any) -> None:
-    """Run each queued scan in the requesting account's isolated workspace."""
-    secret_key = os.getenv("SUPABASE_SECRET_KEY")
-    if not secret_key:
-        return
-    client: Client = create_client(os.getenv("SUPABASE_URL", DEFAULT_SUPABASE_URL), secret_key)
-    requests = (
+def claim_scan_request(client: Client, user_id: str, request_id: str) -> bool:
+    """Atomically move one queued request to running; False if another worker already took it."""
+    claimed = (
         client.table("role_radar_scan_requests")
-        .select("id, user_id")
+        .update({"status": "running", "started_at": datetime.now(UTC).isoformat(), "error": None})
+        .eq("id", request_id)
+        .eq("user_id", user_id)
         .eq("status", "queued")
         .execute()
         .data
     )
+    return bool(claimed)
+
+
+def fail_interrupted_scans(client: Client, user_id: str) -> None:
+    """Scans left 'running' by a previous worker process can never finish; report them as failed."""
+    client.table("role_radar_scan_requests").update(
+        {"status": "failed", "error": "The worker restarted before this scan finished. Run it again.", "completed_at": datetime.now(UTC).isoformat()}
+    ).eq("user_id", user_id).eq("status", "running").execute()
+
+
+def process_queued_scans(client: Client, user_id: str, run_scan: Any) -> int:
+    """Run scans queued by this worker's account only. Returns how many ran."""
+    requests = (
+        client.table("role_radar_scan_requests")
+        .select("id, user_id")
+        .eq("status", "queued")
+        .eq("user_id", user_id)
+        .order("requested_at")
+        .execute()
+        .data
+    )
+    ran = 0
     for request in requests:
         request_id = request["id"]
-        client.table("role_radar_scan_requests").update({"status": "running", "started_at": datetime.now(UTC).isoformat(), "error": None}).eq("id", request_id).execute()
+        if not claim_scan_request(client, user_id, request_id):
+            continue
+        ran += 1
         try:
-            run_scan(request["user_id"])
+            run_scan(user_id)
             client.table("role_radar_scan_requests").update({"status": "completed", "completed_at": datetime.now(UTC).isoformat()}).eq("id", request_id).execute()
-            print(f"Completed dashboard-requested scan {request_id}")
+            print(f"Completed dashboard-requested scan {request_id}", flush=True)
         except Exception as exc:
             client.table("role_radar_scan_requests").update({"status": "failed", "error": str(exc), "completed_at": datetime.now(UTC).isoformat()}).eq("id", request_id).execute()
-            print(f"Dashboard-requested scan {request_id} failed: {exc}")
+            print(f"Dashboard-requested scan {request_id} failed: {exc}", flush=True)
+    return ran
 
 
 def main() -> None:
@@ -352,8 +391,6 @@ def main() -> None:
     parser.add_argument("--test-slug", help="Optional company slug for --test-ats.")
     parser.add_argument("--test-limit", type=int, default=8, help="Maximum sample roles to show during a company test.")
     args = parser.parse_args()
-
-    process_queued_tests()
 
     if args.test_company:
         if bool(args.test_ats) != bool(args.test_slug):
