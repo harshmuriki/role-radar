@@ -11,7 +11,9 @@ SITE_DIR="${ROLE_RADAR_SITE_DIR:-$HOME/docker-apps/role-radar-web/site}"
 [[ -d "$SITE_DIR" ]] || { echo "Site folder $SITE_DIR not found." >&2; exit 1; }
 
 # Build in Node 22 (the repo's Vitest/Next need it) as the current user, so no root-owned files are left behind.
-build_dir=$(mktemp -d)
+# Docker Desktop only mounts shared folders (not /tmp), so build under the home cache.
+mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}"
+build_dir=$(mktemp -d -p "${XDG_CACHE_HOME:-$HOME/.cache}" role-radar-build.XXXXXX)
 trap 'rm -rf "$build_dir"' EXIT
 git archive HEAD | tar -x -C "$build_dir"
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$build_dir:/app" -w /app \
