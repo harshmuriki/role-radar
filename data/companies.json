@@ -6,41 +6,530 @@
       "url": "https://ats.rippling.com/walden-robotics/jobs?page=0",
       "posted_within_days": 1
     },
-    {"name": "Figure AI", "url": "https://job-boards.greenhouse.io/figureai", "posted_within_days": 1},
-    {"name": "Nimble Robotics", "url": "https://job-boards.greenhouse.io/nimblerobotics", "posted_within_days": 1},
-    {"name": "Torc Robotics", "url": "https://job-boards.greenhouse.io/torcrobotics", "posted_within_days": 1},
-    {"name": "Diligent Robotics", "url": "https://job-boards.greenhouse.io/diligentrobotics", "posted_within_days": 1},
-    {"name": "Agility Robotics", "url": "https://job-boards.greenhouse.io/agilityrobotics", "posted_within_days": 1},
-    {"name": "Nuro", "url": "https://job-boards.greenhouse.io/nuro", "posted_within_days": 1},
-    {"name": "Intrinsic", "url": "https://job-boards.greenhouse.io/intrinsicrobotics", "posted_within_days": 1},
-    {"name": "Skild AI", "url": "https://job-boards.greenhouse.io/skildai-careers", "posted_within_days": 1},
-    {"name": "Maven Robotics", "url": "https://job-boards.greenhouse.io/mavenrobotics", "posted_within_days": 1},
-    {"name": "Carbon Robotics", "url": "https://job-boards.greenhouse.io/carbonrobotics", "posted_within_days": 1},
-    {"name": "Path Robotics", "url": "https://job-boards.greenhouse.io/pathrobotics", "posted_within_days": 1},
-    {"name": "Rendezvous Robotics", "url": "https://job-boards.greenhouse.io/rendezvousrobotics", "posted_within_days": 1},
-    {"name": "Wayve", "url": "https://job-boards.greenhouse.io/wayve", "posted_within_days": 1},
-    {"name": "Haast Autonomous", "url": "https://jobs.ashbyhq.com/haastautonomous", "posted_within_days": 1},
-    {"name": "Persona AI", "url": "https://jobs.ashbyhq.com/persona.ai", "posted_within_days": 1},
-    {"name": "HavocAI", "url": "https://jobs.ashbyhq.com/havocai", "posted_within_days": 1},
-    {"name": "Serve Robotics", "url": "https://jobs.ashbyhq.com/serverobotics", "posted_within_days": 1},
-    {"name": "Orchard Robotics", "url": "https://jobs.ashbyhq.com/orchard", "posted_within_days": 1},
-    {"name": "Physical Intelligence", "url": "https://jobs.ashbyhq.com/physicalintelligence", "posted_within_days": 1},
-    {"name": "Bedrock Robotics", "url": "https://jobs.ashbyhq.com/bedrock-robotics", "posted_within_days": 1},
-    {"name": "Mind Robotics", "url": "https://jobs.ashbyhq.com/mindrobotics", "posted_within_days": 1},
-    {"name": "Sunday Robotics", "url": "https://jobs.ashbyhq.com/sunday", "posted_within_days": 1},
-    {"name": "Charge Robotics", "url": "https://jobs.ashbyhq.com/charge-robotics", "posted_within_days": 1},
-    {"name": "Foundry Robotics", "url": "https://jobs.ashbyhq.com/foundry-robotics", "posted_within_days": 1},
-    {"name": "Dyna Robotics", "url": "https://jobs.ashbyhq.com/dyna-robotics", "posted_within_days": 1},
-    {"name": "Anvil Robotics", "url": "https://jobs.ashbyhq.com/anvil-robotics", "posted_within_days": 1},
-    {"name": "Pickle Robot", "url": "https://jobs.lever.co/picklerobot", "posted_within_days": 1},
-    {"name": "Field AI", "url": "https://jobs.lever.co/field-ai", "posted_within_days": 1},
-    {"name": "Humble Robotics", "url": "https://jobs.lever.co/humble-robotics", "posted_within_days": 1},
-    {"name": "Tutor Intelligence", "url": "https://jobs.lever.co/tutorintelligence", "posted_within_days": 1},
-    {"name": "Simbe Robotics", "url": "https://jobs.lever.co/SimbeRobotics", "posted_within_days": 1},
-    {"name": "ANYbotics", "url": "https://jobs.lever.co/anybotics", "posted_within_days": 1},
-    {"name": "RIVR", "url": "https://jobs.lever.co/rivr", "posted_within_days": 1},
-    {"name": "ISEE", "url": "https://jobs.lever.co/isee", "posted_within_days": 1},
-    {"name": "Dexterity", "url": "https://jobs.lever.co/dexterity", "posted_within_days": 1},
-    {"name": "Ambi Robotics", "url": "https://jobs.lever.co/ambirobotics", "posted_within_days": 1}
+    {
+      "name": "Figure AI",
+      "url": "https://job-boards.greenhouse.io/figureai",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Nimble Robotics",
+      "url": "https://job-boards.greenhouse.io/nimblerobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Torc Robotics",
+      "url": "https://job-boards.greenhouse.io/torcrobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Diligent Robotics",
+      "url": "https://job-boards.greenhouse.io/diligentrobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Agility Robotics",
+      "url": "https://job-boards.greenhouse.io/agilityrobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Nuro",
+      "url": "https://job-boards.greenhouse.io/nuro",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Intrinsic",
+      "url": "https://job-boards.greenhouse.io/intrinsicrobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Skild AI",
+      "url": "https://job-boards.greenhouse.io/skildai-careers",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Maven Robotics",
+      "url": "https://job-boards.greenhouse.io/mavenrobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Carbon Robotics",
+      "url": "https://job-boards.greenhouse.io/carbonrobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Path Robotics",
+      "url": "https://job-boards.greenhouse.io/pathrobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Rendezvous Robotics",
+      "url": "https://job-boards.greenhouse.io/rendezvousrobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Wayve",
+      "url": "https://job-boards.greenhouse.io/wayve",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Haast Autonomous",
+      "url": "https://jobs.ashbyhq.com/haastautonomous",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Persona AI",
+      "url": "https://jobs.ashbyhq.com/persona.ai",
+      "posted_within_days": 1
+    },
+    {
+      "name": "HavocAI",
+      "url": "https://jobs.ashbyhq.com/havocai",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Serve Robotics",
+      "url": "https://jobs.ashbyhq.com/serverobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Orchard Robotics",
+      "url": "https://jobs.ashbyhq.com/orchard",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Physical Intelligence",
+      "url": "https://jobs.ashbyhq.com/physicalintelligence",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Bedrock Robotics",
+      "url": "https://jobs.ashbyhq.com/bedrock-robotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Mind Robotics",
+      "url": "https://jobs.ashbyhq.com/mindrobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Sunday Robotics",
+      "url": "https://jobs.ashbyhq.com/sunday",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Charge Robotics",
+      "url": "https://jobs.ashbyhq.com/charge-robotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Foundry Robotics",
+      "url": "https://jobs.ashbyhq.com/foundry-robotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Dyna Robotics",
+      "url": "https://jobs.ashbyhq.com/dyna-robotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Anvil Robotics",
+      "url": "https://jobs.ashbyhq.com/anvil-robotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Pickle Robot",
+      "url": "https://jobs.lever.co/picklerobot",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Field AI",
+      "url": "https://jobs.lever.co/field-ai",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Humble Robotics",
+      "url": "https://jobs.lever.co/humble-robotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Tutor Intelligence",
+      "url": "https://jobs.lever.co/tutorintelligence",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Simbe Robotics",
+      "url": "https://jobs.lever.co/SimbeRobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "ANYbotics",
+      "url": "https://jobs.lever.co/anybotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "RIVR",
+      "url": "https://jobs.lever.co/rivr",
+      "posted_within_days": 1
+    },
+    {
+      "name": "ISEE",
+      "url": "https://jobs.lever.co/isee",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Dexterity",
+      "url": "https://jobs.lever.co/dexterity",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Ambi Robotics",
+      "url": "https://jobs.lever.co/ambirobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "1X Technologies",
+      "url": "https://jobs.ashbyhq.com/1x",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Generalist AI",
+      "url": "https://jobs.ashbyhq.com/generalist",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Genesis AI",
+      "url": "https://jobs.ashbyhq.com/genesis",
+      "posted_within_days": 1
+    },
+    {
+      "name": "The Bot Company",
+      "url": "https://jobs.ashbyhq.com/thebotcompany",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Dexmate",
+      "url": "https://jobs.ashbyhq.com/dexmate",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Reflex Robotics",
+      "url": "https://jobs.ashbyhq.com/reflexrobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Cobot (Collaborative Robotics)",
+      "url": "https://jobs.ashbyhq.com/cobot",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Standard Bots",
+      "url": "https://jobs.ashbyhq.com/standardbots",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Apptronik",
+      "url": "https://job-boards.greenhouse.io/apptronik",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Boston Dynamics",
+      "url": "https://bostondynamics.wd1.myworkdayjobs.com/Boston_Dynamics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Toyota Research Institute",
+      "url": "https://jobs.lever.co/tri",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Mujin",
+      "url": "https://jobs.lever.co/mujininc",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Formic",
+      "url": "https://job-boards.greenhouse.io/formic",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Machina Labs",
+      "url": "https://jobs.ashbyhq.com/machina-labs",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Matic Robots",
+      "url": "https://jobs.ashbyhq.com/maticrobots",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Robust AI",
+      "url": "https://jobs.lever.co/robust-ai",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Bright Machines",
+      "url": "https://jobs.lever.co/brightmachines",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Viam",
+      "url": "https://job-boards.greenhouse.io/viamrobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Locus Robotics",
+      "url": "https://job-boards.greenhouse.io/locusrobotics",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Agtonomy",
+      "url": "https://jobs.lever.co/agtonomy",
+      "posted_within_days": 1
+    },
+    {
+      "name": "World Labs",
+      "url": "https://jobs.ashbyhq.com/worldlabs",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Kodiak Robotics",
+      "url": "https://job-boards.greenhouse.io/kodiak",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Stack AV",
+      "url": "https://job-boards.greenhouse.io/stackav",
+      "posted_within_days": 1
+    },
+    {
+      "name": "Waymo",
+      "url": "https://job-boards.greenhouse.io/waymo",
+      "posted_within_days": 1,
+      "role_filters": {
+        "title": [
+          "Robot",
+          "Research",
+          "Machine Learning",
+          "Perception",
+          "Autonomy",
+          "Planning",
+          "Manipulation",
+          "Embodied",
+          "Computer Vision",
+          "Scientist",
+          "Intern",
+          "PhD"
+        ],
+        "exclude_any": [],
+        "location": []
+      }
+    },
+    {
+      "name": "Zoox",
+      "url": "https://jobs.lever.co/zoox",
+      "posted_within_days": 1,
+      "role_filters": {
+        "title": [
+          "Robot",
+          "Research",
+          "Machine Learning",
+          "Perception",
+          "Autonomy",
+          "Planning",
+          "Manipulation",
+          "Embodied",
+          "Computer Vision",
+          "Scientist",
+          "Intern",
+          "PhD"
+        ],
+        "exclude_any": [],
+        "location": []
+      }
+    },
+    {
+      "name": "Skydio",
+      "url": "https://jobs.ashbyhq.com/skydio",
+      "posted_within_days": 1,
+      "role_filters": {
+        "title": [
+          "Robot",
+          "Research",
+          "Machine Learning",
+          "Perception",
+          "Autonomy",
+          "Planning",
+          "Manipulation",
+          "Embodied",
+          "Computer Vision",
+          "Scientist",
+          "Intern",
+          "PhD"
+        ],
+        "exclude_any": [],
+        "location": []
+      }
+    },
+    {
+      "name": "Anduril",
+      "url": "https://job-boards.greenhouse.io/andurilindustries",
+      "posted_within_days": 1,
+      "role_filters": {
+        "title": [
+          "Robot",
+          "Research",
+          "Machine Learning",
+          "Perception",
+          "Autonomy",
+          "Planning",
+          "Manipulation",
+          "Embodied",
+          "Computer Vision",
+          "Scientist",
+          "Intern",
+          "PhD"
+        ],
+        "exclude_any": [],
+        "location": []
+      }
+    },
+    {
+      "name": "Samsung Research America",
+      "url": "https://job-boards.greenhouse.io/samsungresearchamerica",
+      "posted_within_days": 1,
+      "role_filters": {
+        "title": [
+          "Robot",
+          "Research",
+          "Machine Learning",
+          "Perception",
+          "Autonomy",
+          "Planning",
+          "Manipulation",
+          "Embodied",
+          "Computer Vision",
+          "Scientist",
+          "Intern",
+          "PhD"
+        ],
+        "exclude_any": [],
+        "location": []
+      }
+    },
+    {
+      "name": "Hugging Face",
+      "url": "https://apply.workable.com/huggingface",
+      "posted_within_days": 1,
+      "role_filters": {
+        "title": [
+          "Robot",
+          "Research",
+          "Machine Learning",
+          "Perception",
+          "Autonomy",
+          "Planning",
+          "Manipulation",
+          "Embodied",
+          "Computer Vision",
+          "Scientist",
+          "Intern",
+          "PhD"
+        ],
+        "exclude_any": [],
+        "location": []
+      }
+    },
+    {
+      "name": "Scale AI",
+      "url": "https://job-boards.greenhouse.io/scaleai",
+      "posted_within_days": 1,
+      "role_filters": {
+        "title": [
+          "Robot",
+          "Research",
+          "Machine Learning",
+          "Perception",
+          "Autonomy",
+          "Planning",
+          "Manipulation",
+          "Embodied",
+          "Computer Vision",
+          "Scientist",
+          "Intern",
+          "PhD"
+        ],
+        "exclude_any": [],
+        "location": []
+      }
+    },
+    {
+      "name": "Lila Sciences",
+      "url": "https://job-boards.greenhouse.io/lilasciences",
+      "posted_within_days": 1,
+      "role_filters": {
+        "title": [
+          "Robot",
+          "Research",
+          "Machine Learning",
+          "Perception",
+          "Autonomy",
+          "Planning",
+          "Manipulation",
+          "Embodied",
+          "Computer Vision",
+          "Scientist",
+          "Intern",
+          "PhD"
+        ],
+        "exclude_any": [],
+        "location": []
+      }
+    },
+    {
+      "name": "OpenAI",
+      "url": "https://jobs.ashbyhq.com/openai",
+      "posted_within_days": 1,
+      "role_filters": {
+        "title": [
+          "Robot",
+          "Research",
+          "Machine Learning",
+          "Perception",
+          "Autonomy",
+          "Planning",
+          "Manipulation",
+          "Embodied",
+          "Computer Vision",
+          "Scientist",
+          "Intern",
+          "PhD"
+        ],
+        "exclude_any": [],
+        "location": []
+      }
+    },
+    {
+      "name": "Anthropic",
+      "url": "https://job-boards.greenhouse.io/anthropic",
+      "posted_within_days": 1,
+      "role_filters": {
+        "title": [
+          "Robot",
+          "Research",
+          "Machine Learning",
+          "Perception",
+          "Autonomy",
+          "Planning",
+          "Manipulation",
+          "Embodied",
+          "Computer Vision",
+          "Scientist",
+          "Intern",
+          "PhD"
+        ],
+        "exclude_any": [],
+        "location": []
+      }
+    }
   ]
 }

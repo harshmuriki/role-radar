@@ -23,5 +23,9 @@
   "21": "extraction-spec.md",
   "22": "next.config.ts",
   "23": "next-env.d.ts",
-  "24": "__init__.py"
+  "24": "__init__.py",
+  "25": "worker.py",
+  "26": "WorkerState",
+  "27": "CLAUDE.md",
+  "28": "add-worker.sh"
 }

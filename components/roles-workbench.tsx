@@ -1,0 +1,314 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowUpRight, LoaderCircle, Radar, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
+import {
+  DEFAULT_ROLE_FILTERS,
+  ROLE_TYPES,
+  classifyRole,
+  companyHue,
+  countBy,
+  descriptionParagraphs,
+  groupRoles,
+  initials,
+  isNewRole,
+  matchesRoleFilters,
+  postedLabel,
+  roleType,
+  shortLocation,
+  sortRoles,
+  stepSelection,
+  type GroupBy,
+  type MarkStatus,
+  type Marks,
+  type RoleFilters,
+  type RoleJob,
+  type StatusView,
+  type Workplace,
+} from "@/lib/roles";
+import { jobMatchesFilter, type JobFilter } from "@/lib/sources";
+
+type Props = {
+  jobs: RoleJob[];
+  loading: boolean;
+  marks: Marks;
+  onMark: (jobId: string, status: MarkStatus) => void;
+  syncError: string;
+  drill: JobFilter | null;
+  onClearDrill: () => void;
+  onRefresh: () => void;
+};
+
+const AGES: { value: number; label: string }[] = [{ value: 1, label: "1d" }, { value: 3, label: "3d" }, { value: 7, label: "7d" }, { value: 14, label: "14d" }];
+const WORKPLACES: { value: Workplace; label: string }[] = [{ value: "any", label: "Any" }, { value: "remote", label: "Remote" }, { value: "onsite", label: "On-site" }];
+const STATUSES: { value: StatusView; label: string }[] = [
+  { value: "active", label: "Active" }, { value: "new", label: "New (≤3 days)" }, { value: "saved", label: "Saved" }, { value: "applied", label: "Applied" }, { value: "hidden", label: "Hidden" },
+];
+const GROUPS: { value: GroupBy; label: string }[] = [{ value: "day", label: "By day" }, { value: "company", label: "By company" }];
+const PREFS_KEY = "role-radar:roles-view";
+
+type Prefs = { filters: RoleFilters; groupBy: GroupBy };
+
+function loadPrefs(): Prefs {
+  const fallback: Prefs = { filters: DEFAULT_ROLE_FILTERS, groupBy: "day" };
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
+    if (!stored) return fallback;
+    return { filters: { ...DEFAULT_ROLE_FILTERS, ...stored.filters, query: "" }, groupBy: stored.groupBy === "company" ? "company" : "day" };
+  } catch {
+    return fallback;
+  }
+}
+
+const DRILL_LABEL: Record<JobFilter["kind"], string> = { company: "Company", keyword: "Title contains", location: "Location contains" };
+
+export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill, onClearDrill, onRefresh }: Props) {
+  const [filters, setFilters] = useState<RoleFilters>(DEFAULT_ROLE_FILTERS);
+  const [groupBy, setGroupBy] = useState<GroupBy>("day");
+  const [companyQuery, setCompanyQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [railOpen, setRailOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [prefsReady, setPrefsReady] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const prefs = loadPrefs();
+    setFilters(prefs.filters);
+    setGroupBy(prefs.groupBy);
+    setPrefsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!prefsReady) return;
+    try { window.localStorage.setItem(PREFS_KEY, JSON.stringify({ filters: { ...filters, query: "" }, groupBy })); } catch { /* preferences are a convenience */ }
+  }, [filters, groupBy, prefsReady]);
+
+  // A drill-down from the Sources tab should show every matching role, so clear rail filters that could hide them.
+  useEffect(() => {
+    if (drill) setFilters((current) => ({ ...current, query: "", types: [], companies: [], status: "active", maxAge: Math.max(current.maxAge, 14) }));
+  }, [drill]);
+
+  const update = (patch: Partial<RoleFilters>) => setFilters((current) => ({ ...current, ...patch }));
+  const toggleIn = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
+
+  const scoped = useMemo(() => jobs.filter((job) => jobMatchesFilter(job, drill)), [jobs, drill]);
+  const visible = useMemo(() => sortRoles(scoped.filter((job) => matchesRoleFilters(job, filters, marks))), [scoped, filters, marks]);
+  const groups = useMemo(() => groupRoles(visible, groupBy), [visible, groupBy]);
+  const orderedIds = useMemo(() => groups.flatMap((group) => group.jobs.map((job) => job.id)), [groups]);
+  const selected = useMemo(() => jobs.find((job) => job.id === selectedId) ?? null, [jobs, selectedId]);
+
+  const statusCounts = useMemo(() => {
+    const base = scoped.filter((job) => matchesRoleFilters(job, filters, marks, "status"));
+    return Object.fromEntries(STATUSES.map(({ value }) => [value, base.filter((job) => matchesRoleFilters(job, { ...filters, status: value }, marks)).length])) as Record<StatusView, number>;
+  }, [scoped, filters, marks]);
+  const typeCounts = useMemo(() => countBy(scoped.filter((job) => matchesRoleFilters(job, filters, marks, "types")), (job) => classifyRole(job)), [scoped, filters, marks]);
+  const companyCounts = useMemo(() => countBy(scoped.filter((job) => matchesRoleFilters(job, filters, marks, "companies")), (job) => job.company), [scoped, filters, marks]);
+  const companyNames = useMemo(() => {
+    const needle = companyQuery.trim().toLowerCase();
+    return [...new Set(jobs.map((job) => job.company))]
+      .filter((name) => name.toLowerCase().includes(needle))
+      .sort((a, b) => Number(filters.companies.includes(b)) - Number(filters.companies.includes(a)) || (companyCounts.get(b) ?? 0) - (companyCounts.get(a) ?? 0) || a.localeCompare(b));
+  }, [jobs, companyQuery, companyCounts, filters.companies]);
+
+  // Keep a role selected on wide screens so the detail pane is never empty when roles exist.
+  useEffect(() => {
+    if (selectedId && orderedIds.includes(selectedId)) return;
+    if (selectedId && selected && marks[selectedId]) return; // just triaged out of view: keep showing it
+    setSelectedId(orderedIds[0] ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderedIds]);
+
+  function select(id: string | null, scroll = false) {
+    setSelectedId(id);
+    if (!id) return;
+    setDetailOpen(true);
+    if (scroll) listRef.current?.querySelector<HTMLElement>(`[data-role-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
+  }
+
+  const keyState = useRef({ orderedIds, selectedId, selected, onMark });
+  keyState.current = { orderedIds, selectedId, selected, onMark };
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement;
+      if (target.closest("input, textarea, select, [contenteditable='true']")) {
+        if (event.key === "Escape") (target as HTMLElement).blur();
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const { orderedIds: ids, selectedId: current, selected: job, onMark: mark } = keyState.current;
+      if (event.key === "j" || event.key === "ArrowDown") { event.preventDefault(); select(stepSelection(ids, current, 1), true); }
+      else if (event.key === "k" || event.key === "ArrowUp") { event.preventDefault(); select(stepSelection(ids, current, -1), true); }
+      else if (job && event.key === "s") mark(job.id, "saved");
+      else if (job && event.key === "a") mark(job.id, "applied");
+      else if (job && event.key === "h") mark(job.id, "hidden");
+      else if (job && event.key === "o") document.getElementById("open-posting")?.click();
+      else if (event.key === "/") { event.preventDefault(); setRailOpen(true); searchRef.current?.focus(); }
+      else if (event.key === "Escape") { setDetailOpen(false); setRailOpen(false); }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const typesActive = filters.types.length > 0 && filters.types.length < ROLE_TYPES.length;
+  const activeChips: { key: string; label: string; clear: () => void }[] = [];
+  if (drill) activeChips.push({ key: "drill", label: `${DRILL_LABEL[drill.kind]}: ${drill.value}`, clear: onClearDrill });
+  if (typesActive) activeChips.push({ key: "types", label: `Type: ${filters.types.map((id) => roleType(id).name).join(", ")}`, clear: () => update({ types: [] }) });
+  for (const company of filters.companies) activeChips.push({ key: `co-${company}`, label: `Company: ${company}`, clear: () => update({ companies: filters.companies.filter((c) => c !== company) }) });
+  if (filters.query) activeChips.push({ key: "q", label: `Search: ${filters.query}`, clear: () => update({ query: "" }) });
+
+  return (
+    <div className="bench">
+      <aside className={railOpen ? "rail open" : "rail"} aria-label="Filters">
+        <div className="rail-head"><span>Filters</span><button className="ghost-icon" onClick={() => setRailOpen(false)} aria-label="Close filters"><X size={16} /></button></div>
+        <label className="search rail-search"><Search size={15} /><input id="roles-search" ref={searchRef} value={filters.query} onChange={(event) => update({ query: event.target.value })} placeholder="Title, company, location" aria-label="Search roles" /></label>
+
+        <section><h3>Posted within</h3><Segmented items={AGES} value={filters.maxAge} onChange={(maxAge) => update({ maxAge })} label="Posted within" /></section>
+        <section><h3>Workplace</h3><Segmented items={WORKPLACES} value={filters.workplace} onChange={(workplace) => update({ workplace })} label="Workplace" /></section>
+
+        <section>
+          <h3>Status</h3>
+          <div className="opts" role="radiogroup" aria-label="Status">
+            {STATUSES.map(({ value, label }) => (
+              <button key={value} className="opt" role="radio" aria-checked={filters.status === value} onClick={() => update({ status: value })}>
+                <span className="box round" /><span className="lbl">{label}</span><span className="ct">{statusCounts[value]}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <h3>Role type <button className="linkish" onClick={() => update({ types: [] })}>All</button></h3>
+          <div className="opts">
+            {ROLE_TYPES.map((type) => (
+              <button key={type.id} className="opt" aria-pressed={filters.types.includes(type.id)} onClick={() => update({ types: toggleIn(filters.types, type.id) })}>
+                <span className="box" /><span className="swatch" style={{ background: type.color }} /><span className="lbl">{type.name}</span><span className="ct">{typeCounts.get(type.id) ?? 0}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <h3>Companies {filters.companies.length > 0 && <button className="linkish" onClick={() => update({ companies: [] })}>Clear</button>}</h3>
+          <label className="search rail-search"><input value={companyQuery} onChange={(event) => setCompanyQuery(event.target.value)} placeholder="Filter companies" aria-label="Filter companies" /></label>
+          <div className="opts company-opts">
+            {companyNames.length ? companyNames.map((name) => (
+              <button key={name} className="opt" aria-pressed={filters.companies.includes(name)} onClick={() => update({ companies: toggleIn(filters.companies, name) })}>
+                <span className="box" /><span className="lbl">{name}</span><span className="ct">{companyCounts.get(name) ?? 0}</span>
+              </button>
+            )) : <p className="muted">No companies match.</p>}
+          </div>
+        </section>
+      </aside>
+      {railOpen && <button className="scrim" aria-label="Close filters" onClick={() => setRailOpen(false)} />}
+
+      <section className="role-list" ref={listRef} aria-label="Roles">
+        <div className="list-head">
+          <button className="filters-button" onClick={() => setRailOpen(true)}><SlidersHorizontal size={14} />Filters</button>
+          <div className="list-title">
+            <h1>{loading ? "Loading roles…" : `${visible.length} ${visible.length === 1 ? "role" : "roles"}`}</h1>
+            {!loading && <p>from {new Set(visible.map((job) => job.company)).size} companies · {jobs.length} in your latest scan</p>}
+          </div>
+          <div className="list-actions">
+            <Segmented items={GROUPS} value={groupBy} onChange={setGroupBy} label="Group roles" />
+            <button className="ghost-icon bordered" onClick={onRefresh} disabled={loading} aria-label="Reload roles"><RefreshCw size={15} className={loading ? "spin" : ""} /></button>
+          </div>
+          {activeChips.length > 0 && (
+            <div className="active-chips">
+              {activeChips.map((chip) => <button key={chip.key} className="filter-chip" onClick={chip.clear}>{chip.label}<X size={12} /></button>)}
+            </div>
+          )}
+          {syncError && <p className="sync-note" role="status">{syncError}</p>}
+        </div>
+
+        {loading ? (
+          <div className="empty-state"><LoaderCircle className="spin" /><p>Loading your latest scan…</p></div>
+        ) : !jobs.length ? (
+          <div className="empty-state"><Radar size={30} /><h3>No roles in your latest scan</h3><p>Run a scan, or widen the posting window on your sources.</p></div>
+        ) : !visible.length ? (
+          <div className="empty-state"><Search size={30} /><h3>No roles match these filters</h3><p>Widen the posting window or add more role types.</p></div>
+        ) : groups.map((group) => (
+          <section className="role-group" key={group.key}>
+            <h2>{group.label} <em>{group.jobs.length}</em></h2>
+            {group.jobs.map((job) => (
+              <RoleRow key={job.id} job={job} mark={marks[job.id]} isNew={isNewRole(job, marks)} selected={job.id === selectedId} showAge={groupBy === "company"} onSelect={() => select(job.id)} />
+            ))}
+          </section>
+        ))}
+      </section>
+
+      <aside className={detailOpen ? "detail open" : "detail"} aria-label="Role details">
+        {selected ? <RoleDetail job={selected} mark={marks[selected.id]} onMark={onMark} onBack={() => setDetailOpen(false)} /> : (
+          <div className="empty-state"><h3>Pick a role</h3><p>Click a role, or press <kbd>j</kbd> and <kbd>k</kbd> to move through the list.</p></div>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+function Segmented<T extends string | number>({ items, value, onChange, label }: { items: { value: T; label: string }[]; value: T; onChange: (value: T) => void; label: string }) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {items.map((item) => <button key={String(item.value)} aria-pressed={item.value === value} onClick={() => onChange(item.value)}>{item.label}</button>)}
+    </div>
+  );
+}
+
+function Monogram({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
+  return <span className={`monogram ${size}`} style={{ background: `hsl(${companyHue(name)} 38% 38%)` }} aria-hidden="true">{initials(name)}</span>;
+}
+
+function TypePill({ job, full = false }: { job: RoleJob; full?: boolean }) {
+  const type = roleType(classifyRole(job));
+  return <span className="pill type" style={{ boxShadow: `inset 3px 0 0 ${type.color}` }}>{full ? type.name : type.short}</span>;
+}
+
+function RoleRow({ job, mark, isNew, selected, showAge, onSelect }: { job: RoleJob; mark?: MarkStatus; isNew: boolean; selected: boolean; showAge: boolean; onSelect: () => void }) {
+  return (
+    <button className={mark === "hidden" ? "role-row is-hidden" : "role-row"} data-role-id={job.id} aria-current={selected} onClick={onSelect}>
+      <span className={isNew ? "new-dot" : "new-dot off"} title={isNew ? "New" : undefined} />
+      <Monogram name={job.company} />
+      <span className="role-main">
+        <span className="role-title">{job.title}</span>
+        <span className="role-meta"><b>{job.company}</b> · {shortLocation(job.location)}{job.department ? ` · ${job.department}` : ""}</span>
+      </span>
+      <span className="role-side">
+        {mark === "saved" && <span className="pill saved">Saved</span>}
+        {mark === "applied" && <span className="pill applied">Applied</span>}
+        {job.remote && <span className="pill remote">Remote</span>}
+        <TypePill job={job} />
+        {showAge && <span className="age">{postedLabel(job.postedDaysAgo)}</span>}
+      </span>
+    </button>
+  );
+}
+
+function RoleDetail({ job, mark, onMark, onBack }: { job: RoleJob; mark?: MarkStatus; onMark: (jobId: string, status: MarkStatus) => void; onBack: () => void }) {
+  const paragraphs = useMemo(() => descriptionParagraphs(job.description), [job.description]);
+  return (
+    <div className="detail-inner">
+      <button className="back-button" onClick={onBack}><ArrowLeft size={15} />Back to roles</button>
+      <div className="detail-company"><Monogram name={job.company} size="lg" /><span><b>{job.company}</b><br />{postedLabel(job.postedDaysAgo)}</span></div>
+      <h2>{job.title}</h2>
+      <div className="detail-actions">
+        <a id="open-posting" className="action primary" href={job.url} target="_blank" rel="noreferrer">Open posting<ArrowUpRight size={15} /></a>
+        <button className="action" aria-pressed={mark === "saved"} onClick={() => onMark(job.id, "saved")}>{mark === "saved" ? "Saved" : "Save"}<kbd>s</kbd></button>
+        <button className="action" aria-pressed={mark === "applied"} onClick={() => onMark(job.id, "applied")}>{mark === "applied" ? "Applied" : "Mark applied"}<kbd>a</kbd></button>
+        <button className="action" aria-pressed={mark === "hidden"} onClick={() => onMark(job.id, "hidden")}>{mark === "hidden" ? "Hidden" : "Hide"}<kbd>h</kbd></button>
+      </div>
+      <dl className="facts">
+        <dt>Location</dt><dd>{job.location || "Not listed"}{job.remote && <span className="pill remote">Remote</span>}</dd>
+        {job.department && <><dt>Team</dt><dd>{job.department}</dd></>}
+        {job.employmentType && <><dt>Type</dt><dd>{job.employmentType}</dd></>}
+        <dt>Role type</dt><dd><TypePill job={job} full /></dd>
+        <dt>Source</dt><dd>{job.ats}</dd>
+      </dl>
+      <p className="detail-label">From the posting</p>
+      <div className="description">
+        {paragraphs.length ? paragraphs.map((paragraph, index) => <p key={index} className={paragraph.startsWith("• ") ? "bullet" : undefined}>{paragraph}</p>) : <p className="muted">This listing didn&apos;t include a description. Open the posting to read it.</p>}
+      </div>
+      <div className="key-hints"><span><kbd>j</kbd>/<kbd>k</kbd> next / previous</span><span><kbd>o</kbd> open posting</span><span><kbd>/</kbd> search</span></div>
+    </div>
+  );
+}

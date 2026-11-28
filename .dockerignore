@@ -1,0 +1,11 @@
+.env
+.env.*
+.git
+.next
+out
+node_modules
+.role-radar-state
+graphify-out
+.codex
+__pycache__
+*.log

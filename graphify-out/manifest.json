@@ -1,272 +1,297 @@
 {
   ".codex/hooks.json": {
-    "mtime": 1785857859.677964,
+    "mtime": 1795732062.9155746,
     "ast_hash": "0102a46f55636533afd1ff42682235b1",
     "semantic_hash": ""
   },
   "app/layout.tsx": {
-    "mtime": 1785423566.8508909,
+    "mtime": 1795732062.9195745,
     "ast_hash": "8b79b5a929d41935ae618b844a02ce1c",
     "semantic_hash": ""
   },
   "app/page.tsx": {
-    "mtime": 1785423566.8508909,
+    "mtime": 1795732062.9195745,
     "ast_hash": "41973f2bbb97377691af53f7570e5008",
     "semantic_hash": ""
   },
   "components/company-manager.tsx": {
-    "mtime": 1785424352.7311466,
+    "mtime": 1795732062.9195745,
     "ast_hash": "1cfa3533c28b0fba83e39506528776d7",
     "semantic_hash": ""
   },
   "components/dashboard.tsx": {
-    "mtime": 1785434510.625248,
-    "ast_hash": "527a49513df9520c42ffb94433dbd239",
+    "mtime": 1795732284.4437816,
+    "ast_hash": "b2997a3249a6342e86db2a5dec4001c8",
     "semantic_hash": ""
   },
   "data/companies.json": {
-    "mtime": 1785429464.6691182,
+    "mtime": 1795732062.9208887,
     "ast_hash": "828bb55a92f6d6fe0e192b1852bbc62a",
     "semantic_hash": ""
   },
   "data/filters.json": {
-    "mtime": 1785423566.8511577,
+    "mtime": 1795732062.9212792,
     "ast_hash": "3aa73c0ddadefabe2a52bcf08220856f",
     "semantic_hash": ""
   },
   "generate_jobs.py": {
-    "mtime": 1785435371.4449432,
-    "ast_hash": "88388e3fef9387169400cd77fa5f0253",
+    "mtime": 1795829655.4270203,
+    "ast_hash": "bc56dbb25f6f95a00306cab218e603f2",
     "semantic_hash": ""
   },
   "grant_access.py": {
-    "mtime": 1785423566.8511577,
-    "ast_hash": "d65ddb5328f2a897ef126e416a5a5035",
+    "mtime": 1795829666.0082765,
+    "ast_hash": "646eea1ff2f027dfeea0ce8433f65bc4",
     "semantic_hash": ""
   },
   "lib/access.test.ts": {
-    "mtime": 1785434482.083221,
-    "ast_hash": "76a7ada70e5dea0d0cca6006374fbf03",
+    "mtime": 1795732425.3337934,
+    "ast_hash": "ef4ae4340d044da1a46ea19661a6decd",
     "semantic_hash": ""
   },
   "lib/access.ts": {
-    "mtime": 1785434497.343817,
-    "ast_hash": "64ecb0cfd8d67e898191b335879733e5",
+    "mtime": 1795732425.3334868,
+    "ast_hash": "546cf5c543d38e0031ac218efee24c4f",
     "semantic_hash": ""
   },
   "lib/company-test.test.ts": {
-    "mtime": 1785424317.273203,
+    "mtime": 1795732062.9230042,
     "ast_hash": "14ac7c537c50fbc3e91f59404e90eabc",
     "semantic_hash": ""
   },
   "lib/company-test.ts": {
-    "mtime": 1785424333.794115,
+    "mtime": 1795732062.9230042,
     "ast_hash": "51fcae5f2aeac2ae5c3e711d4d084d9e",
     "semantic_hash": ""
   },
   "lib/scan-request.test.ts": {
-    "mtime": 1785425688.9112277,
+    "mtime": 1795732062.9230042,
     "ast_hash": "16f6989d9f2ef852222469ee1acc3c9a",
     "semantic_hash": ""
   },
   "lib/scan-request.ts": {
-    "mtime": 1785425705.5914357,
+    "mtime": 1795732062.9230042,
     "ast_hash": "e8c9fe80ece356bf10053d8ddc3b9284",
     "semantic_hash": ""
   },
   "lib/supabase.ts": {
-    "mtime": 1785423566.8511577,
-    "ast_hash": "38abaaf83796e45684120d9834cc8cba",
+    "mtime": 1795732425.333842,
+    "ast_hash": "84d51685e72e4aaa83c11dc620a0fc3d",
     "semantic_hash": ""
   },
   "next-env.d.ts": {
-    "mtime": 1785423566.8511577,
+    "mtime": 1795732062.9230042,
     "ast_hash": "ba64ff7d54714a8f64db89b1003207d8",
     "semantic_hash": ""
   },
   "next.config.ts": {
-    "mtime": 1785423566.8511577,
+    "mtime": 1795732062.9230042,
     "ast_hash": "d2e8cb2378dd8f1f25150e4609f18db6",
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1785424352.9814,
+    "mtime": 1795732062.9230042,
     "ast_hash": "5a9bbe3d3960c1a1bcf3e4db8d8a3cc6",
     "semantic_hash": ""
   },
   "public/jobs.json": {
-    "mtime": 1785423566.8511577,
+    "mtime": 1795732062.9230042,
     "ast_hash": "8e91f728474a42af0245509625861612",
     "semantic_hash": ""
   },
   "public/pipeline.json": {
-    "mtime": 1785423566.8517041,
+    "mtime": 1795732062.924406,
     "ast_hash": "9548ef8894ff5be1fb0c30cda5d0f228",
     "semantic_hash": ""
   },
   "supabase/migrations/20260728103545_role_radar_jobs.sql": {
-    "mtime": 1785423566.8518007,
+    "mtime": 1795732062.924693,
     "ast_hash": "5da2240485ec690783748ca5d48bb9a7",
     "semantic_hash": ""
   },
   "supabase/migrations/20260728104112_require_role_radar_auth.sql": {
-    "mtime": 1785423566.8519423,
+    "mtime": 1795732062.9248407,
     "ast_hash": "d0899e221a5f1be83b6db9fb08a3b8ed",
     "semantic_hash": ""
   },
   "supabase/migrations/20260728141939_role_radar_companies.sql": {
-    "mtime": 1785423566.8519423,
+    "mtime": 1795732062.9248407,
     "ast_hash": "c97485bddf548c7a06af9cbb2482a364",
     "semantic_hash": ""
   },
   "supabase/migrations/20260728142244_add_company_role_filters.sql": {
-    "mtime": 1785423566.8519423,
+    "mtime": 1795732062.9248407,
     "ast_hash": "f722535b935e6dd70b6ca0c6151735dd",
     "semantic_hash": ""
   },
   "supabase/migrations/20260728143017_add_company_test_queue.sql": {
-    "mtime": 1785423566.8519423,
+    "mtime": 1795732062.9248407,
     "ast_hash": "dbcd5c7bb14b08ec888e0a4beef476a0",
     "semantic_hash": ""
   },
   "supabase/migrations/20260728144654_make_role_radar_multi_tenant.sql": {
-    "mtime": 1785423566.8519423,
+    "mtime": 1795732062.9248407,
     "ast_hash": "d48bd941859c34f6b849cacc32f12b89",
     "semantic_hash": ""
   },
   "supabase/migrations/20260730090000_add_scan_request_queue.sql": {
-    "mtime": 1785425648.8849154,
+    "mtime": 1795732062.9248407,
     "ast_hash": "7e54013ea95fde8d52e3b6faba4ffde7",
     "semantic_hash": ""
   },
   "supabase/migrations/20260730100000_add_role_radar_allowlist.sql": {
-    "mtime": 1785429190.7959566,
+    "mtime": 1795732062.9248407,
     "ast_hash": "a2475331991baa40e35b557de073096f",
     "semantic_hash": ""
   },
   "supabase/migrations/20260730110000_scope_company_urls_per_user.sql": {
-    "mtime": 1785429651.6502335,
+    "mtime": 1795732062.9248407,
     "ast_hash": "968aaaf9fbf62ede40583949b02aca98",
     "semantic_hash": ""
   },
   "supabase/migrations/20260730120000_make_role_radar_shared_workspace.sql": {
-    "mtime": 1785429915.8001177,
+    "mtime": 1795732062.9248407,
     "ast_hash": "42abddaf10177d59109b3241e56d4004",
     "semantic_hash": ""
   },
   "supabase/migrations/20260730130000_restore_private_workspaces.sql": {
-    "mtime": 1785434864.4751034,
+    "mtime": 1795732062.9248407,
     "ast_hash": "1fb4b880ad5247c369fae45cce075237",
     "semantic_hash": ""
   },
   "tests/__init__.py": {
-    "mtime": 1785425584.4609778,
+    "mtime": 1795732062.9248407,
     "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
     "semantic_hash": ""
   },
   "tests/test_company_url_uniqueness_migration.py": {
-    "mtime": 1785429603.7917628,
+    "mtime": 1795732062.9262822,
     "ast_hash": "9ebc1ff1b3e3c6318d75cf5137e8b57a",
     "semantic_hash": ""
   },
   "tests/test_scan_requests.py": {
-    "mtime": 1785434982.7581196,
-    "ast_hash": "ff3db84840ed527ebb3b4488b7d12b67",
+    "mtime": 1795829701.0995338,
+    "ast_hash": "3a6da3f15b157e68a81007b0c5273d6d",
     "semantic_hash": ""
   },
   "tests/test_shared_workspace.py": {
-    "mtime": 1785435377.1392143,
-    "ast_hash": "d066626baddd0beb3dd6f9c3869cc6e7",
+    "mtime": 1795829701.0954492,
+    "ast_hash": "c238630c3dfa1a778c1863f2d95b4867",
     "semantic_hash": ""
   },
   "tsconfig.json": {
-    "mtime": 1785423566.8519423,
+    "mtime": 1795732062.9262822,
     "ast_hash": "eba4a05784c1e15136702d9de07369f2",
     "semantic_hash": ""
   },
   "worker.py": {
-    "mtime": 1785434904.6125085,
-    "ast_hash": "6c0066abf2efa2c096c92557d88fdea5",
+    "mtime": 1795829751.7649055,
+    "ast_hash": "def31c98017271c411953584f412b143",
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1785857542.5264914,
+    "mtime": 1795732062.9185746,
     "ast_hash": "6a47d64fcc136324ca395065a707ef76",
     "semantic_hash": ""
   },
   "LOCAL_WORKER_SETUP.md": {
-    "mtime": 1785857542.5264914,
-    "ast_hash": "3c0b457c8be07a780a7bef989eaf5d99",
+    "mtime": 1795829782.0921276,
+    "ast_hash": "72e386449583fb2b273ec89736567899",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1785423566.8503199,
-    "ast_hash": "2355e017b582c237e1a54b242329e076",
+    "mtime": 1795732273.3704205,
+    "ast_hash": "03a871e6e3a08a3564d6b4503cd01193",
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1785857542.5264914,
-    "ast_hash": "8422cd4caccda62bb0d1cf42b0c2cb60",
+    "mtime": 1795829679.2313735,
+    "ast_hash": "705b1f3b91f24c8a85142679c6b95acb",
     "semantic_hash": ""
   },
   "environment.yml": {
-    "mtime": 1785423566.8511577,
+    "mtime": 1795732062.9212792,
     "ast_hash": "89441f7bc0b4e4bd050ee183ab3f6687",
     "semantic_hash": ""
   },
   "requirements.txt": {
-    "mtime": 1785423566.8517041,
+    "mtime": 1795732062.924406,
     "ast_hash": "6cb706626c3b485709b411d12393a231",
     "semantic_hash": ""
   },
   "send_daily_digest.py": {
-    "mtime": 1785857542.5294914,
+    "mtime": 1795732062.924406,
     "ast_hash": "d83379e83f1088aab5f6507e28a9c632",
     "semantic_hash": ""
   },
   ".codex/skills/graphify/SKILL.md": {
-    "mtime": 1785857859.6775756,
+    "mtime": 1795732062.9178054,
     "ast_hash": "9127de0dec724028abc460ddb4db1bb3",
     "semantic_hash": ""
   },
   ".codex/skills/graphify/references/add-watch.md": {
-    "mtime": 1785857859.3947656,
+    "mtime": 1795732062.9178054,
     "ast_hash": "d59d027fe449f06aa03905a01184e779",
     "semantic_hash": ""
   },
   ".codex/skills/graphify/references/exports.md": {
-    "mtime": 1785857859.3947656,
+    "mtime": 1795732062.918404,
     "ast_hash": "9da2a2152e60a22f07f05fed5158f287",
     "semantic_hash": ""
   },
   ".codex/skills/graphify/references/extraction-spec.md": {
-    "mtime": 1785857859.3947656,
+    "mtime": 1795732062.918404,
     "ast_hash": "bf895ec4d4e40f5f66f7d31c2a9bd4a7",
     "semantic_hash": ""
   },
   ".codex/skills/graphify/references/github-and-merge.md": {
-    "mtime": 1785857859.3947656,
+    "mtime": 1795732062.918404,
     "ast_hash": "cde13df085e4c492aeb7ba298a996d0d",
     "semantic_hash": ""
   },
   ".codex/skills/graphify/references/hooks.md": {
-    "mtime": 1785857859.3947656,
+    "mtime": 1795732062.918404,
     "ast_hash": "3f545db6ce646650bb9de588f5512a27",
     "semantic_hash": ""
   },
   ".codex/skills/graphify/references/query.md": {
-    "mtime": 1785857859.3967657,
+    "mtime": 1795732062.918404,
     "ast_hash": "3c46f8ad006874260614ed8657d02307",
     "semantic_hash": ""
   },
   ".codex/skills/graphify/references/transcribe.md": {
-    "mtime": 1785857859.3967657,
+    "mtime": 1795732062.9185746,
     "ast_hash": "67b6a5fa6c0974e18f60db9f8932fbd8",
     "semantic_hash": ""
   },
   ".codex/skills/graphify/references/update.md": {
-    "mtime": 1785857859.3967657,
+    "mtime": 1795732062.9185746,
     "ast_hash": "9378bd03d56baaf78bd738ab3848f142",
+    "semantic_hash": ""
+  },
+  "scripts/add-worker.sh": {
+    "mtime": 1795829686.146108,
+    "ast_hash": "3ad45408963b95555375c3e4155b84a4",
+    "semantic_hash": ""
+  },
+  "supabase/migrations/20260813090000_restore_private_role_radar_workspaces.sql": {
+    "mtime": 1795732062.9248407,
+    "ast_hash": "26a59f4cbfd046069107d2e8c1d63411",
+    "semantic_hash": ""
+  },
+  "tests/test_worker_health.py": {
+    "mtime": 1795829765.6720073,
+    "ast_hash": "4dd918423ad91a847667d7c23b9a6dba",
+    "semantic_hash": ""
+  },
+  "CLAUDE.md": {
+    "mtime": 1795829782.3121293,
+    "ast_hash": "3b9860cc6c83f3fb5e385eb6b8ed04ef",
+    "semantic_hash": ""
+  },
+  "atlas.project.yaml": {
+    "mtime": 1795732062.9195745,
+    "ast_hash": "da8026fad8cd42f516270a24070f7d2b",
     "semantic_hash": ""
   }
 }

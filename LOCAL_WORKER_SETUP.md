@@ -29,10 +29,10 @@ Never commit `.env`. The secret key stays only on this computer.
 ## 3. Start the always-on worker
 
 ```bash
-docker compose -p role-radar up -d --build
+docker compose --env-file .env -p role-radar up -d --build
 ```
 
-The worker polls Supabase every three seconds. Clicking **Run scan now** in the Vercel dashboard triggers an immediate full scrape and publish for this account. The test-tube button next to a company similarly runs an immediate source test. This worker performs both operations and writes the results back.
+The worker polls Supabase every three seconds. Clicking **Run scan now** in the dashboard triggers an immediate full scrape and publish for this account. The test-tube button next to a company similarly runs an immediate source test. This worker performs both operations and writes the results back.
 
 ## 4. Check or stop it
 
@@ -41,6 +41,53 @@ docker compose -p role-radar ps
 docker compose -p role-radar logs -f
 docker compose -p role-radar down
 ```
+
+## How secrets reach the container
+
+`docker-compose.yml` passes variables through from the environment of the
+`docker compose` command. Supply them either with layered env files
+(`docker compose --env-file .env --env-file .env.<name> ...`, later files win)
+or with sigillo (`sigillo run -p <project> --env prod -- docker compose ...`).
+Set `ROLE_RADAR_STATE_DIR` to reuse an existing digest-state folder.
+
+## Add another account
+
+Every account gets its own worker container. A worker only claims tests and
+scans owned by its account, so workers never see or run another person's work.
+
+1. Pick a short name (lowercase letters, digits, dashes) and the email the person will sign in with.
+2. From the repository root, with the shared `.env` already in place, run:
+
+   ```bash
+   scripts/add-worker.sh alice alice@example.com
+   ```
+
+   This writes `.env.alice` (account email, digest recipient, its own digest
+   state file), adds the email to `role_radar_allowed_emails`, and starts the
+   Compose project `role-radar-alice`.
+3. Ask the person to sign in to the dashboard once with Pocket ID. Until then
+   the worker waits and reports the reason on its health endpoint.
+
+Manage access directly with `grant_access.py`:
+
+```bash
+docker compose -p role-radar run --rm role-radar-worker python grant_access.py --list
+docker compose -p role-radar run --rm role-radar-worker python grant_access.py alice@example.com --revoke
+```
+
+To remove an account's worker: `docker compose -p role-radar-alice down`, then delete `.env.alice`.
+
+## Worker health
+
+Each worker serves `GET /health` on port 8080 inside its container (not
+published to the host). It returns 200 with JSON status when the account is
+resolved and the last poll succeeded, and 503 with `last_error` otherwise.
+Docker's `HEALTHCHECK` uses it, so `docker compose -p role-radar-alice ps`
+shows `healthy` or `unhealthy`. Tunables (set in `.env` or `.env.<name>`):
+`POLL_INTERVAL_SECONDS` (3), `SCAN_TIMEOUT_SECONDS` (1800), `MAX_BACKOFF_SECONDS` (60), `HEALTH_PORT` (8080).
+
+If a worker restarts during a scan, it marks that scan as failed on startup so
+the dashboard stops waiting for it.
 
 ## Run a full scan manually
 
@@ -79,8 +126,8 @@ inherit the shared Supabase settings from `.env`. Set `EMAIL_FROM` in both to
 the same sender address verified in Brevo. Start them as separate Compose projects:
 
 ```bash
-ROLE_RADAR_ENV_FILE=.env.harsh docker compose -p role-radar-harsh up -d --build
-ROLE_RADAR_ENV_FILE=.env.arshiya docker compose -p role-radar-arshiya up -d --build
+docker compose --env-file .env --env-file .env.harsh -p role-radar-harsh up -d --build
+docker compose --env-file .env --env-file .env.arshiya -p role-radar-arshiya up -d --build
 ```
 
 Test without sending or changing delivery state:
@@ -98,8 +145,8 @@ docker compose -p role-radar run --rm role-radar-worker python send_daily_digest
 Run it daily from the server's crontab (this example sends at 8:00 AM server time):
 
 ```cron
-0 8 * * * cd /opt/role-radar && ROLE_RADAR_ENV_FILE=.env.harsh docker compose -p role-radar-harsh run --rm role-radar-worker python send_daily_digest.py >> /var/log/role-radar-harsh-digest.log 2>&1
-0 8 * * * cd /opt/role-radar && ROLE_RADAR_ENV_FILE=.env.arshiya docker compose -p role-radar-arshiya run --rm role-radar-worker python send_daily_digest.py >> /var/log/role-radar-arshiya-digest.log 2>&1
+0 8 * * * cd /opt/role-radar && docker compose --env-file .env --env-file .env.harsh -p role-radar-harsh run --rm role-radar-worker python send_daily_digest.py >> /var/log/role-radar-harsh-digest.log 2>&1
+0 8 * * * cd /opt/role-radar && docker compose --env-file .env --env-file .env.arshiya -p role-radar-arshiya run --rm role-radar-worker python send_daily_digest.py >> /var/log/role-radar-arshiya-digest.log 2>&1
 ```
 
 By default, each job is included only once. The Compose volume keeps delivery state on the server at `.role-radar-state/`. Remove that directory only if you intentionally want to rebuild the sent-job history.
