@@ -123,8 +123,10 @@ def job_matches(job: Job, filters: dict[str, Any]) -> bool:
         return False
     if not contains_all(description, as_list(filters.get("description_all"))):
         return False
+    # Exclusions apply to the title and team only: job descriptions are full of
+    # boilerplate ("international", "legal", "hardware") that would drop real matches.
     excluded = as_list(filters.get("exclude_any"))
-    if excluded and contains_any(f"{title} {department} {description}", excluded):
+    if excluded and contains_any(f"{title} {department}", excluded):
         return False
     if filters.get("remote") is True and job.is_remote is not True:
         return False
