@@ -13,7 +13,7 @@ from pathlib import Path
 
 from supabase import create_client
 
-DEFAULT_SUPABASE_URL = "https://xcijdgzgecnizcwskzcb.supabase.co"
+DEFAULT_SUPABASE_URL = "https://supabase.harshmuriki.com"
 TABLE = "role_radar_allowed_emails"
 
 

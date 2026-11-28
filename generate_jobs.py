@@ -25,7 +25,7 @@ DEFAULT_COMPANIES = ROOT / "data" / "companies.json"
 DEFAULT_FILTERS = ROOT / "data" / "filters.json"
 DEFAULT_OUTPUT = ROOT / "public" / "jobs.json"
 DEFAULT_PIPELINE = ROOT / "public" / "pipeline.json"
-DEFAULT_SUPABASE_URL = "https://xcijdgzgecnizcwskzcb.supabase.co"
+DEFAULT_SUPABASE_URL = "https://supabase.harshmuriki.com"
 LOCALE_PATH = re.compile(r"^(https://[^/]+\.myworkdayjobs\.com)/(?:[a-z]{2}(?:-[A-Z]{2})?)/([^/?#]+)", re.I)
 WORKDAY_URL = re.compile(r"^https://[^.]+\.wd\d+\.myworkdayjobs\.com/", re.I)
 POSTED_DAYS = re.compile(r"posted\s+(\d+)\+?\s+days?\s+ago", re.I)
@@ -248,7 +248,7 @@ def publish_to_supabase(
     if not secret_key:
         raise RuntimeError(
             "SUPABASE_SECRET_KEY is required to publish jobs. "
-            "Add it to your local environment; never commit it or expose it to Vercel."
+            "Add it to your local environment; never commit it or expose it to the browser."
         )
     client: Client = create_client(os.getenv("SUPABASE_URL", DEFAULT_SUPABASE_URL), secret_key)
     user_id = worker_user_id(client)

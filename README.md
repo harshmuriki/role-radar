@@ -1,10 +1,10 @@
 # Role Radar
 
-Role Radar is a static Vercel dashboard for jobs generated locally with `ats-scrapers` and stored in Supabase. Add company career URLs to a JSON file, run one Python command on your laptop, and the frontend displays only roles matching your filters from the last N days.
+Role Radar is a static dashboard for jobs generated locally with `ats-scrapers` and stored in Supabase. Add company career URLs to a JSON file, run one Python command on your laptop, and the frontend displays only roles matching your filters from the last N days.
 
 ## Architecture
 
-- **Static Next.js frontend**: Vercel hosts the exported dashboard and reads the current job data directly from Supabase with a publishable key.
+- **Static Next.js frontend**: the exported dashboard is served by nginx behind a Cloudflare tunnel at `roleradar.harshmuriki.com` and reads the current job data directly from Supabase with a publishable key.
 - **Local Python generator**: `generate_jobs.py` uses `ats-scrapers` to discover the ATS from each company career URL, scrape and normalize the listings, apply your filters, and publish the result to Supabase.
 - **Workday dates**: a minimal `ats-scrapers` subclass retains Workday relative posting dates so last-N filtering stays accurate.
 
@@ -39,7 +39,7 @@ The command prints the detected ATS, the fetched job count, and a small role sam
 
 The dashboard authenticates through Supabase Auth using the dedicated Pocket ID custom OIDC provider `custom:pocket-id`. Configure the provider in self-hosted Supabase Auth and register its callback URL (`https://<supabase-domain>/auth/v1/callback`) in the dedicated Pocket ID client. Allow the frontend origin in Supabase Auth's redirect allow list.
 
-Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in Vercel. Keep `SUPABASE_SECRET_KEY` server-side for the local worker and access-management script; never expose it to browser code.
+`NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are baked into the static build. Keep `SUPABASE_SECRET_KEY` server-side for the local worker and access-management script; never expose it to browser code.
 
 Only emails in `role_radar_allowed_emails` can use Role Radar, and row-level security keeps each account scoped to its own data. Add an approved user from your local environment with:
 
@@ -50,7 +50,13 @@ conda run -n role-radar python grant_access.py your-email@example.com
 
 ## Deploy
 
-Import the repository into Vercel as a static Next.js project. The public Supabase URL and publishable key are configured for this project; no Vercel Functions are required.
+The dashboard is a static export served by the `roleradar-web` nginx container (`~/docker-apps/role-radar-web`), exposed through the `roleradar-cloudflared` Cloudflare tunnel. Build and publish the current commit with:
+
+```bash
+sigillo run -p 01M20VC8WEVBXZR4BQRZYQ28KA --env prod -- scripts/deploy-web.sh
+```
+
+The script builds in a Node 22 container, backs up the current site folder, and replaces it. It prints a one-line rollback command.
 
 ## Conda environment
 

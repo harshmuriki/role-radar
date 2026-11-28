@@ -34,10 +34,10 @@ Docker worker: `docker-compose.yml` passes env vars through from the invoking sh
 
 ## Architecture
 
-Two halves that communicate only through Supabase tables — there is no API server and no Vercel Functions.
+Two halves that communicate only through Supabase tables — there is no API server.
 
-**Browser (static Next.js on Vercel)** — `app/page.tsx` renders `components/dashboard.tsx`, which talks to Supabase directly with the publishable key:
-- Auth is Supabase Auth with the custom OIDC provider `custom:pocket-id` (Pocket ID). After sign-in the dashboard calls the RPC `role_radar_access_allowed()` to check the email allowlist (`role_radar_allowed_emails`).
+**Browser (static Next.js export, served by the `roleradar-web` nginx container behind a Cloudflare tunnel at roleradar.harshmuriki.com; deploy with `sigillo run -p 01M20VC8WEVBXZR4BQRZYQ28KA --env prod -- scripts/deploy-web.sh`)** — `app/page.tsx` renders `components/dashboard.tsx`, which talks to Supabase directly with the publishable key:
+- Supabase is self-hosted at supabase.harshmuriki.com (Docker containers `supabase-*` on this machine; DB changes via `docker exec supabase-db psql`). Auth is Supabase Auth (email sign-in disabled) with the custom OIDC provider `custom:pocket-id` (Pocket ID). After sign-in the dashboard calls the RPC `role_radar_access_allowed()` to check the email allowlist (`role_radar_allowed_emails`).
 - Reads `role_radar_runs` / `role_radar_jobs`; `components/company-manager.tsx` does CRUD on `role_radar_companies`.
 - "Run scan now" and the per-company test button don't scrape — they insert rows into `role_radar_scan_requests` / `role_radar_company_tests` with status `queued` and poll for the worker's result. `lib/*.ts` holds the small pure helpers (status/message formatting) that the vitest suite covers.
 
