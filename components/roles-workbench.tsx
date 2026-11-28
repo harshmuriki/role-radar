@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, LoaderCircle, Radar, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
-import {
+import { locationRegions,
   DEFAULT_ROLE_FILTERS,
   ROLE_TYPES,
   classifyRole,
@@ -39,7 +39,7 @@ type Props = {
   onRefresh: () => void;
 };
 
-const AGES: { value: number; label: string }[] = [{ value: 1, label: "1d" }, { value: 3, label: "3d" }, { value: 7, label: "7d" }, { value: 14, label: "14d" }];
+const AGES: { value: number; label: string }[] = [{ value: 7, label: "7d" }, { value: 30, label: "30d" }, { value: 60, label: "60d" }, { value: 90, label: "90d" }];
 const WORKPLACES: { value: Workplace; label: string }[] = [{ value: "any", label: "Any" }, { value: "remote", label: "Remote" }, { value: "onsite", label: "On-site" }];
 const STATUSES: { value: StatusView; label: string }[] = [
   { value: "active", label: "Active" }, { value: "new", label: "New (≤3 days)" }, { value: "saved", label: "Saved" }, { value: "applied", label: "Applied" }, { value: "hidden", label: "Hidden" },
@@ -54,7 +54,11 @@ function loadPrefs(): Prefs {
   try {
     const stored = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!stored) return fallback;
-    return { filters: { ...DEFAULT_ROLE_FILTERS, ...stored.filters, query: "" }, groupBy: stored.groupBy === "company" ? "company" : "day" };
+    const filters = { ...DEFAULT_ROLE_FILTERS, ...stored.filters, query: "" };
+    // Older saved preferences used 1/3/7/14-day windows; snap them onto the current choices.
+    if (!AGES.some((age) => age.value === filters.maxAge)) filters.maxAge = DEFAULT_ROLE_FILTERS.maxAge;
+    if (!Array.isArray(filters.locations)) filters.locations = [];
+    return { filters, groupBy: stored.groupBy === "company" ? "company" : "day" };
   } catch {
     return fallback;
   }
@@ -66,6 +70,7 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
   const [filters, setFilters] = useState<RoleFilters>(DEFAULT_ROLE_FILTERS);
   const [groupBy, setGroupBy] = useState<GroupBy>("day");
   const [companyQuery, setCompanyQuery] = useState("");
+  const [locationQuery, setLocationQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [railOpen, setRailOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -87,7 +92,7 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
 
   // A drill-down from the Sources tab should show every matching role, so clear rail filters that could hide them.
   useEffect(() => {
-    if (drill) setFilters((current) => ({ ...current, query: "", types: [], companies: [], status: "active", maxAge: Math.max(current.maxAge, 14) }));
+    if (drill) setFilters((current) => ({ ...current, query: "", types: [], companies: [], locations: [], status: "active", maxAge: 90 }));
   }, [drill]);
 
   const update = (patch: Partial<RoleFilters>) => setFilters((current) => ({ ...current, ...patch }));
@@ -111,6 +116,21 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
       .filter((name) => name.toLowerCase().includes(needle))
       .sort((a, b) => Number(filters.companies.includes(b)) - Number(filters.companies.includes(a)) || (companyCounts.get(b) ?? 0) - (companyCounts.get(a) ?? 0) || a.localeCompare(b));
   }, [jobs, companyQuery, companyCounts, filters.companies]);
+  const locationCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const job of scoped.filter((item) => matchesRoleFilters(item, filters, marks, "locations"))) {
+      for (const region of locationRegions(job.location, job.remote)) counts.set(region, (counts.get(region) ?? 0) + 1);
+    }
+    return counts;
+  }, [scoped, filters, marks]);
+  const locationNames = useMemo(() => {
+    const needle = locationQuery.trim().toLowerCase();
+    const all = new Set<string>(filters.locations);
+    for (const job of jobs) for (const region of locationRegions(job.location, job.remote)) all.add(region);
+    return [...all]
+      .filter((name) => name.toLowerCase().includes(needle))
+      .sort((a, b) => Number(filters.locations.includes(b)) - Number(filters.locations.includes(a)) || (locationCounts.get(b) ?? 0) - (locationCounts.get(a) ?? 0) || a.localeCompare(b));
+  }, [jobs, locationQuery, locationCounts, filters.locations]);
 
   // Keep a role selected on wide screens so the detail pane is never empty when roles exist.
   useEffect(() => {
@@ -155,6 +175,7 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
   const activeChips: { key: string; label: string; clear: () => void }[] = [];
   if (drill) activeChips.push({ key: "drill", label: `${DRILL_LABEL[drill.kind]}: ${drill.value}`, clear: onClearDrill });
   if (typesActive) activeChips.push({ key: "types", label: `Type: ${filters.types.map((id) => roleType(id).name).join(", ")}`, clear: () => update({ types: [] }) });
+  for (const region of filters.locations) activeChips.push({ key: `loc-${region}`, label: `Location: ${region}`, clear: () => update({ locations: filters.locations.filter((r) => r !== region) }) });
   for (const company of filters.companies) activeChips.push({ key: `co-${company}`, label: `Company: ${company}`, clear: () => update({ companies: filters.companies.filter((c) => c !== company) }) });
   if (filters.query) activeChips.push({ key: "q", label: `Search: ${filters.query}`, clear: () => update({ query: "" }) });
 
@@ -186,6 +207,18 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
                 <span className="box" /><span className="swatch" style={{ background: type.color }} /><span className="lbl">{type.name}</span><span className="ct">{typeCounts.get(type.id) ?? 0}</span>
               </button>
             ))}
+          </div>
+        </section>
+
+        <section>
+          <h3>Location {filters.locations.length > 0 && <button className="linkish" onClick={() => update({ locations: [] })}>Clear</button>}</h3>
+          <label className="search rail-search"><input value={locationQuery} onChange={(event) => setLocationQuery(event.target.value)} placeholder="Filter locations" aria-label="Filter locations" /></label>
+          <div className="opts company-opts">
+            {locationNames.length ? locationNames.map((name) => (
+              <button key={name} className="opt" aria-pressed={filters.locations.includes(name)} onClick={() => update({ locations: toggleIn(filters.locations, name) })}>
+                <span className="box" /><span className="lbl">{name}</span><span className="ct">{locationCounts.get(name) ?? 0}</span>
+              </button>
+            )) : <p className="muted">No locations match.</p>}
           </div>
         </section>
 

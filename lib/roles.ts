@@ -55,11 +55,78 @@ export type RoleFilters = {
   status: StatusView;
   types: RoleTypeId[];
   companies: string[];
+  locations: string[];
 };
 
-export const DEFAULT_ROLE_FILTERS: RoleFilters = { query: "", maxAge: 7, workplace: "any", status: "active", types: DEFAULT_ROLE_TYPES, companies: [] };
+export const DEFAULT_ROLE_FILTERS: RoleFilters = { query: "", maxAge: 90, workplace: "any", status: "active", types: DEFAULT_ROLE_TYPES, companies: [], locations: [] };
 
-export type FilterFacet = "age" | "workplace" | "status" | "types" | "companies";
+export type FilterFacet = "age" | "workplace" | "status" | "types" | "companies" | "locations";
+
+const US_STATES: Record<string, string> = {
+  AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
+  DC: "District of Columbia", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa",
+  KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland", MA: "Massachusetts", MI: "Michigan", MN: "Minnesota",
+  MS: "Mississippi", MO: "Missouri", MT: "Montana", NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico",
+  NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island",
+  SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington",
+  WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
+};
+const STATE_NAMES = new Set(Object.values(US_STATES));
+// Cities that ATS boards often list without a state or country.
+const CITY_REGIONS: Record<string, [country: string, state?: string]> = {
+  "san francisco": ["United States", "California"], "south san francisco": ["United States", "California"], "bay area": ["United States", "California"],
+  "mountain view": ["United States", "California"], "palo alto": ["United States", "California"], "menlo park": ["United States", "California"],
+  "san jose": ["United States", "California"], "sunnyvale": ["United States", "California"], "san mateo": ["United States", "California"],
+  "redwood city": ["United States", "California"], "foster city": ["United States", "California"], "los angeles": ["United States", "California"],
+  "san diego": ["United States", "California"], "costa mesa": ["United States", "California"], "san carlos": ["United States", "California"],
+  "boston": ["United States", "Massachusetts"], "cambridge, ma": ["United States", "Massachusetts"], "somerville": ["United States", "Massachusetts"],
+  "waltham": ["United States", "Massachusetts"], "new york": ["United States", "New York"], "nyc": ["United States", "New York"],
+  "seattle": ["United States", "Washington"], "bellevue": ["United States", "Washington"], "pittsburgh": ["United States", "Pennsylvania"],
+  "austin": ["United States", "Texas"], "houston": ["United States", "Texas"], "dallas": ["United States", "Texas"], "atlanta": ["United States", "Georgia"],
+  "denver": ["United States", "Colorado"], "boulder": ["United States", "Colorado"], "chicago": ["United States", "Illinois"], "ann arbor": ["United States", "Michigan"],
+  "detroit": ["United States", "Michigan"], "phoenix": ["United States", "Arizona"], "washington, dc": ["United States", "District of Columbia"],
+  "london": ["United Kingdom"], "cambridge, uk": ["United Kingdom"], "oxford": ["United Kingdom"], "zurich": ["Switzerland"], "zürich": ["Switzerland"],
+  "munich": ["Germany"], "berlin": ["Germany"], "paris": ["France"], "toronto": ["Canada"], "montreal": ["Canada"], "vancouver": ["Canada"],
+  "tokyo": ["Japan"], "seoul": ["South Korea"], "singapore": ["Singapore"], "tel aviv": ["Israel"], "barcelona": ["Spain"], "amsterdam": ["Netherlands"],
+  "bangalore": ["India"], "bengaluru": ["India"],
+};
+const COUNTRIES: Record<string, string> = {
+  "united states": "United States", "usa": "United States", "u.s.": "United States", "us": "United States", "united kingdom": "United Kingdom",
+  "uk": "United Kingdom", "england": "United Kingdom", "canada": "Canada", "switzerland": "Switzerland", "germany": "Germany", "france": "France",
+  "spain": "Spain", "italy": "Italy", "netherlands": "Netherlands", "poland": "Poland", "israel": "Israel", "india": "India", "japan": "Japan",
+  "china": "China", "south korea": "South Korea", "korea": "South Korea", "taiwan": "Taiwan", "singapore": "Singapore", "australia": "Australia",
+  "mexico": "Mexico", "ireland": "Ireland", "sweden": "Sweden", "denmark": "Denmark", "austria": "Austria", "belgium": "Belgium", "portugal": "Portugal",
+};
+
+/**
+ * Turns a free-text ATS location ("Boston (Somerville); San Carlos, CA", "Zurich, Switzerland")
+ * into filterable regions: each place's country, its US state when known, and "Remote".
+ */
+export function locationRegions(location: string | null | undefined, remote?: boolean | null): string[] {
+  const regions = new Set<string>();
+  if (remote || /\bremote\b/i.test(location ?? "")) regions.add("Remote");
+  for (const raw of (location ?? "").split(/;|\||\s\/\s|\s+or\s+|\n/i)) {
+    const place = raw.replace(/\(.*?\)/g, " ").replace(/\b(remote|hybrid|on-?site)\b/gi, " ").replace(/\s+/g, " ").trim();
+    if (!place) continue;
+    const lower = place.toLowerCase();
+    const parts = place.split(",").map((part) => part.replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, "")).filter(Boolean);
+    let country: string | undefined;
+    let state: string | undefined;
+    for (const part of parts) {
+      const upper = part.toUpperCase();
+      if (US_STATES[upper] && part.length === 2) { state = US_STATES[upper]; country = "United States"; }
+      else if (STATE_NAMES.has(part)) { state = part; country = "United States"; }
+      else if (COUNTRIES[part.toLowerCase()]) country = country ?? COUNTRIES[part.toLowerCase()];
+    }
+    if (!country) {
+      const city = Object.keys(CITY_REGIONS).find((name) => lower.includes(name));
+      if (city) [country, state] = CITY_REGIONS[city];
+    }
+    if (country) regions.add(country);
+    if (state) regions.add(state);
+  }
+  return [...regions];
+}
 
 /** A job is "new" when it was posted recently and you haven't triaged it yet. */
 export function isNewRole(job: Pick<RoleJob, "id" | "postedDaysAgo">, marks: Marks): boolean {
@@ -89,6 +156,10 @@ export function matchesRoleFilters(job: RoleJob, filters: RoleFilters, marks: Ma
   }
   if (skip !== "types" && filters.types.length && !filters.types.includes(classifyRole(job))) return false;
   if (skip !== "companies" && filters.companies.length && !filters.companies.includes(job.company)) return false;
+  if (skip !== "locations" && filters.locations.length) {
+    const regions = locationRegions(job.location, job.remote);
+    if (!filters.locations.some((region) => regions.includes(region))) return false;
+  }
   return true;
 }
 
