@@ -28,6 +28,9 @@ class Query:
     def delete(self):
         return self
 
+    def select(self, *_):
+        return self
+
     def eq(self, *_):
         return self
 

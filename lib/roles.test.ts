@@ -65,6 +65,13 @@ describe("matchesRoleFilters", () => {
     expect(matchesRoleFilters(warehouse, { ...filters, types: ["research"] }, {}, "types")).toBe(true);
     expect(matchesRoleFilters(job({}), { ...filters, companies: ["Other Co"] }, {})).toBe(false);
   });
+  it("filters by AI fit, treating missing ratings as unrated", () => {
+    const fitFilters = { ...filters, fits: ["yes" as const, "unrated" as const] };
+    expect(matchesRoleFilters(job({ fit: "yes" }), fitFilters, {})).toBe(true);
+    expect(matchesRoleFilters(job({ fit: null }), fitFilters, {})).toBe(true);
+    expect(matchesRoleFilters(job({ fit: "no" }), fitFilters, {})).toBe(false);
+    expect(matchesRoleFilters(job({ fit: "no" }), { ...filters, fits: [] }, {})).toBe(true);
+  });
   it("filters by location region and can skip it for counts", () => {
     const zurich = job({ location: "Zurich, Switzerland" });
     expect(matchesRoleFilters(zurich, { ...filters, locations: ["United States"] }, {})).toBe(false);

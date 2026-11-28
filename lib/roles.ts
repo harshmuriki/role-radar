@@ -14,6 +14,9 @@ export type RoleJob = {
   postedDaysAgo: number | null;
   url: string;
   description: string | null;
+  /** AI relevance check from the worker: "yes", "no", or null when not rated. */
+  fit?: "yes" | "no" | null;
+  fitReason?: string | null;
 };
 
 export type MarkStatus = "saved" | "applied" | "hidden";
@@ -56,11 +59,15 @@ export type RoleFilters = {
   types: RoleTypeId[];
   companies: string[];
   locations: string[];
+  fits: FitView[];
 };
 
-export const DEFAULT_ROLE_FILTERS: RoleFilters = { query: "", maxAge: 90, workplace: "any", status: "active", types: DEFAULT_ROLE_TYPES, companies: [], locations: [] };
+export type FitView = "yes" | "no" | "unrated";
+export const fitOf = (job: Pick<RoleJob, "fit">): FitView => (job.fit === "yes" || job.fit === "no" ? job.fit : "unrated");
 
-export type FilterFacet = "age" | "workplace" | "status" | "types" | "companies" | "locations";
+export const DEFAULT_ROLE_FILTERS: RoleFilters = { query: "", maxAge: 90, workplace: "any", status: "active", types: DEFAULT_ROLE_TYPES, companies: [], locations: [], fits: ["yes", "unrated"] };
+
+export type FilterFacet = "age" | "workplace" | "status" | "types" | "companies" | "locations" | "fits";
 
 const US_STATES: Record<string, string> = {
   AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
@@ -156,6 +163,7 @@ export function matchesRoleFilters(job: RoleJob, filters: RoleFilters, marks: Ma
   }
   if (skip !== "types" && filters.types.length && !filters.types.includes(classifyRole(job))) return false;
   if (skip !== "companies" && filters.companies.length && !filters.companies.includes(job.company)) return false;
+  if (skip !== "fits" && filters.fits.length && !filters.fits.includes(fitOf(job))) return false;
   if (skip !== "locations" && filters.locations.length) {
     const regions = locationRegions(job.location, job.remote);
     if (!filters.locations.some((region) => regions.includes(region))) return false;

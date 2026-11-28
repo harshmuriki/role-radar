@@ -23,6 +23,8 @@ from ats_scrapers.scrapers import get_scraper
 from ats_scrapers.scrapers.workday import WorkdayScraper
 from supabase import Client, create_client
 
+from fit_check import asker_from_env, rate_jobs
+
 ROOT = Path(__file__).parent
 DEFAULT_COMPANIES = ROOT / "data" / "companies.json"
 DEFAULT_FILTERS = ROOT / "data" / "filters.json"
@@ -258,6 +260,20 @@ def with_retries(call: Any, attempts: int = 3, delay: float = 2.0) -> Any:
             time.sleep(delay * attempt)
 
 
+def rate_job_fit(client: Client, user_id: str, jobs: list[dict[str, Any]]) -> None:
+    """Add the AI fit rating to each job, reusing ratings already stored for this account."""
+    ask = asker_from_env()
+    previous = {
+        row["id"]: row
+        for row in with_retries(lambda: client.table("role_radar_jobs").select("id, title, fit, fit_reason, fit_checked_at").eq("user_id", user_id).execute()).data
+    }
+    reused, rated, failed = rate_jobs(jobs, previous, ask)
+    if ask:
+        print(f"Fit check: {rated} newly rated, {reused} reused, {failed} failed.", flush=True)
+    else:
+        print(f"Fit check off (no OPENAI_API_KEY); kept {reused} earlier ratings.", flush=True)
+
+
 def publish_to_supabase(
     jobs: list[dict[str, Any]], *, source_count: int, fetched_count: int
 ) -> None:
@@ -270,6 +286,7 @@ def publish_to_supabase(
         )
     client: Client = create_client(os.getenv("SUPABASE_URL", DEFAULT_SUPABASE_URL), secret_key)
     user_id = worker_user_id(client)
+    rate_job_fit(client, user_id, jobs)
     run = (
         client.table("role_radar_runs")
         .insert(
@@ -301,6 +318,9 @@ def publish_to_supabase(
             "url": job["url"],
             "requisition_id": job["requisitionId"],
             "description": job["description"],
+            "fit": job.get("fit"),
+            "fit_reason": job.get("fitReason"),
+            "fit_checked_at": job.get("fitCheckedAt"),
             "updated_at": datetime.now(UTC).isoformat(),
         }
         for job in jobs
