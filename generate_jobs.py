@@ -7,6 +7,7 @@ then writes the frontend-ready public/jobs.json and public/pipeline.json files.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import os
 import re
@@ -20,6 +21,7 @@ import httpx
 from ats_scrapers import get_scraper_for_url
 from ats_scrapers.models import Job
 from ats_scrapers.scrapers import get_scraper
+from ats_scrapers.scrapers import workday as upstream_workday
 from ats_scrapers.scrapers.workday import WorkdayScraper
 from supabase import Client, create_client
 
@@ -34,6 +36,8 @@ DEFAULT_SUPABASE_URL = "https://supabase.harshmuriki.com"
 UPSERT_BATCH_SIZE = 20
 LOCALE_PATH = re.compile(r"^(https://[^/]+\.myworkdayjobs\.com)/(?:[a-z]{2}(?:-[A-Z]{2})?)/([^/?#]+)", re.I)
 WORKDAY_URL = re.compile(r"^https://[^.]+\.wd\d+\.myworkdayjobs\.com/", re.I)
+WORKDAY_CONCURRENCY = 1
+WORKDAY_REQUEST_SPACING_SECONDS = 1.0
 POSTED_DAYS = re.compile(r"posted\s+(\d+)\+?\s+days?\s+ago", re.I)
 
 
@@ -45,6 +49,53 @@ class RoleRadarWorkdayScraper(WorkdayScraper):
     an accurate last-N-days filter while still using the upstream adapter to
     fetch and normalize every job.
     """
+
+    # Workday tenants sit behind Cloudflare, which challenges (HTTP 429) clients that
+    # burst requests. Upstream pages through every posting with 10 requests in flight;
+    # this subclass keeps at most WORKDAY_CONCURRENCY in flight, spaced apart, and can
+    # narrow the listing with Workday's own search box (role_filters.search_text) or
+    # its filter facets (role_filters.workday_facets, e.g. {"workerSubType": ["<id>"]}).
+    # role_filters.workday_max_results stops paging at that many results: some tenants
+    # (NVIDIA) challenge every request past offset 200, whatever the pacing.
+    search_text: str = ""
+    base_facets: dict[str, list[str]] = {}
+    max_results: int | None = None
+
+    def _gentle_semaphore(self) -> asyncio.Semaphore:
+        if getattr(self, "_gentle_sem", None) is None:
+            self._gentle_sem = asyncio.Semaphore(WORKDAY_CONCURRENCY)
+        return self._gentle_sem
+
+    async def _request(self, client, api, sem, *, applied_facets, offset):  # type: ignore[override]
+        if self.max_results is not None and offset >= self.max_results:
+            return {"total": 0, "jobPostings": []}
+        body = {"appliedFacets": {**self.base_facets, **applied_facets}, "limit": upstream_workday.PAGE_LIMIT, "offset": offset, "searchText": self.search_text}
+        last_error: object = None
+        for attempt in range(upstream_workday.MAX_RETRIES):
+            self._check_deadline()
+            async with self._gentle_semaphore():
+                try:
+                    response = await client.post(api, json=body, headers={"Content-Type": "application/json"})
+                except httpx.HTTPError as exc:
+                    response, last_error = None, exc
+                await asyncio.sleep(WORKDAY_REQUEST_SPACING_SECONDS)
+            if response is None:
+                await asyncio.sleep(2 ** attempt)
+                continue
+            if response.status_code == 404:
+                raise upstream_workday.CompanyNotFoundError(f"Workday site not found: {self.company_slug}")
+            if response.status_code == 200:
+                return response.json()
+            if response.status_code in {403, 429, 502, 503, 504}:
+                last_error = f"HTTP {response.status_code}" + (" (Cloudflare challenge)" if response.headers.get("cf-mitigated") else "")
+                await asyncio.sleep(min(upstream_workday.MAX_RETRY_DELAY, 3 * 2 ** attempt))
+                continue
+            raise upstream_workday.ScraperError(f"Workday returned {response.status_code} for {self.company_slug} (offset={offset})")
+        raise upstream_workday.ScraperError(f"Workday gave up after {upstream_workday.MAX_RETRIES} tries at offset={offset}: {last_error}")
+
+    def get_description(self, job: Job) -> str | None:
+        time.sleep(WORKDAY_REQUEST_SPACING_SECONDS)  # one detail request per job: keep them spaced too
+        return super().get_description(job)
 
     def _parse_job(self, item: dict[str, Any], base_url: str, company: str) -> Job:
         job = super()._parse_job(item, base_url, company)
@@ -222,13 +273,26 @@ def find_auth_user(client: Client, email: str) -> Any | None:
         page += 1
 
 
-def scraper_for(url: str, company_name: str, needs_description: bool, ats_type: str | None = None, ats_slug: str | None = None):
+def scraper_for(
+    url: str,
+    company_name: str,
+    needs_description: bool,
+    ats_type: str | None = None,
+    ats_slug: str | None = None,
+    search_text: str | None = None,
+    workday_facets: dict[str, list[str]] | None = None,
+    workday_max_results: int | None = None,
+):
     normalized = normalize_url(url)
     options = {"include_descriptions": needs_description}
     if ats_type and ats_slug:
         return get_scraper(ats_type, ats_slug, **options)
     if WORKDAY_URL.match(normalized):
-        return RoleRadarWorkdayScraper.from_url(normalized, **options)
+        scraper = RoleRadarWorkdayScraper.from_url(normalized, **options)
+        scraper.search_text = (search_text or "").strip()
+        scraper.base_facets = dict(workday_facets or {})
+        scraper.max_results = int(workday_max_results) if workday_max_results else None
+        return scraper
     return get_scraper_for_url(normalized, **options)
 
 
@@ -496,6 +560,9 @@ def main() -> None:
                 needs_description,
                 company.get("ats_type"),
                 company.get("ats_slug"),
+                (company.get("role_filters") or {}).get("search_text"),
+                (company.get("role_filters") or {}).get("workday_facets"),
+                (company.get("role_filters") or {}).get("workday_max_results"),
             )
             jobs = scraper.fetch()
             fetched += len(jobs)
