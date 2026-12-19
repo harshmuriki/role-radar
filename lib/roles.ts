@@ -17,6 +17,12 @@ export type RoleJob = {
   /** AI relevance check from the worker: "yes", "no", or null when not rated. */
   fit?: "yes" | "no" | null;
   fitReason?: string | null;
+  /** Relevance ranking from the worker (relevance.py). Null when the scan had no OpenAI key. */
+  relevanceStage?: "ranked" | "embedding_filtered" | null;
+  embeddingScore?: number | null;
+  judgeScore?: number | null;
+  judgeReason?: string | null;
+  rankScore?: number | null;
 };
 
 export type MarkStatus = "saved" | "applied" | "hidden";
@@ -65,7 +71,9 @@ export type RoleFilters = {
 export type FitView = "yes" | "no" | "unrated";
 export const fitOf = (job: Pick<RoleJob, "fit">): FitView => (job.fit === "yes" || job.fit === "no" ? job.fit : "unrated");
 
-export const DEFAULT_ROLE_FILTERS: RoleFilters = { query: "", maxAge: 90, workplace: "any", status: "active", types: DEFAULT_ROLE_TYPES, companies: [], locations: [], fits: ["yes", "unrated"] };
+// Every fit is shown by default: the "Best match" grouping already puts weak and removed roles at the bottom.
+export const DEFAULT_ROLE_FILTERS: RoleFilters = { query: "", maxAge: 90, workplace: "any", status: "active", types: DEFAULT_ROLE_TYPES, companies: [], locations: [], fits: [] };
+export const MAX_AGE_DAYS = 90;
 
 export type FilterFacet = "age" | "workplace" | "status" | "types" | "companies" | "locations" | "fits";
 
@@ -145,7 +153,8 @@ export function isNewRole(job: Pick<RoleJob, "id" | "postedDaysAgo">, marks: Mar
  * how many roles each option of that facet would return.
  */
 export function matchesRoleFilters(job: RoleJob, filters: RoleFilters, marks: Marks, skip?: FilterFacet): boolean {
-  if (skip !== "age" && (job.postedDaysAgo ?? Number.POSITIVE_INFINITY) > filters.maxAge) return false;
+  // Some boards never publish a date; those roles only show at the widest window.
+  if (skip !== "age" && (job.postedDaysAgo ?? (filters.maxAge >= MAX_AGE_DAYS ? 0 : Number.POSITIVE_INFINITY)) > filters.maxAge) return false;
   if (skip !== "workplace") {
     if (filters.workplace === "remote" && !job.remote) return false;
     if (filters.workplace === "onsite" && job.remote) return false;
@@ -192,11 +201,46 @@ export function postedLabel(days: number | null): string {
   return `${days} days ago`;
 }
 
-export type GroupBy = "day" | "company";
+export type GroupBy = "match" | "day" | "company";
+
+/** Best match first: the worker's rank_score (judge grade, then embedding score); unscored roles by date. */
+export function sortByMatch<T extends Pick<RoleJob, "rankScore" | "postedDaysAgo" | "company" | "title">>(jobs: T[]): T[] {
+  const score = (job: T) => job.rankScore ?? 5;
+  return [...jobs].sort((a, b) =>
+    score(b) - score(a)
+    || (a.postedDaysAgo ?? Number.POSITIVE_INFINITY) - (b.postedDaysAgo ?? Number.POSITIVE_INFINITY)
+    || a.company.localeCompare(b.company)
+    || a.title.localeCompare(b.title));
+}
+
+export const MATCH_BUCKETS: { key: string; label: string }[] = [
+  { key: "4", label: "Top match · 4/4" },
+  { key: "3", label: "Strong · 3/4" },
+  { key: "2", label: "Maybe · 2/4" },
+  { key: "1", label: "Weak · 1/4" },
+  { key: "0", label: "Not a fit · 0/4" },
+  { key: "unjudged", label: "Not graded yet" },
+  { key: "filtered", label: "Removed by the embedding filter" },
+];
+
+export function matchBucket(job: Pick<RoleJob, "relevanceStage" | "judgeScore">): string {
+  if (job.relevanceStage === "embedding_filtered") return "filtered";
+  return job.judgeScore === null || job.judgeScore === undefined ? "unjudged" : String(job.judgeScore);
+}
+
+export function matchLabel(job: Pick<RoleJob, "relevanceStage" | "judgeScore">): string | null {
+  if (job.relevanceStage === "embedding_filtered") return "Filtered";
+  return job.judgeScore === null || job.judgeScore === undefined ? null : `${job.judgeScore}/4`;
+}
 export type RoleGroup<T> = { key: string; label: string; jobs: T[] };
 
 /** Groups already-sorted jobs. Day groups keep date order; company groups put the largest first. */
-export function groupRoles<T extends Pick<RoleJob, "postedDaysAgo" | "company">>(jobs: T[], by: GroupBy): RoleGroup<T>[] {
+export function groupRoles<T extends Pick<RoleJob, "postedDaysAgo" | "company" | "relevanceStage" | "judgeScore">>(jobs: T[], by: GroupBy): RoleGroup<T>[] {
+  if (by === "match") {
+    return MATCH_BUCKETS
+      .map(({ key, label }) => ({ key, label, jobs: jobs.filter((job) => matchBucket(job) === key) }))
+      .filter((group) => group.jobs.length > 0);
+  }
   const groups = new Map<string, RoleGroup<T>>();
   for (const job of jobs) {
     const key = by === "day" ? String(job.postedDaysAgo ?? "unknown") : job.company;

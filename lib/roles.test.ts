@@ -5,6 +5,8 @@ import {
   classifyRole,
   descriptionParagraphs,
   groupRoles,
+  matchLabel,
+  sortByMatch,
   initials,
   isNewRole,
   matchesRoleFilters,
@@ -164,5 +166,36 @@ describe("small helpers", () => {
     expect(stepSelection(["a", "b"], "b", 1)).toBe("b");
     expect(stepSelection(["a", "b"], "a", -1)).toBe("a");
     expect(stepSelection([], "a", 1)).toBeNull();
+  });
+});
+
+describe("match ranking", () => {
+  const ranked = (id: string, extra: Partial<RoleJob>) => job({ id, title: `Role ${id}`, ...extra });
+  const jobs = [
+    ranked("filtered", { relevanceStage: "embedding_filtered", embeddingScore: -0.1, rankScore: -1.1 }),
+    ranked("weak", { relevanceStage: "ranked", judgeScore: 1, rankScore: 11.02 }),
+    ranked("top", { relevanceStage: "ranked", judgeScore: 4, rankScore: 14.05 }),
+    ranked("unjudged", { relevanceStage: "ranked", judgeScore: null, rankScore: 5.01 }),
+    ranked("top2", { relevanceStage: "ranked", judgeScore: 4, rankScore: 14.09 }),
+  ];
+
+  it("sorts best match first and the embedding-filtered roles last", () => {
+    expect(sortByMatch(jobs).map((j) => j.id)).toEqual(["top2", "top", "weak", "unjudged", "filtered"]);
+  });
+
+  it("groups by grade with the filtered roles in the bottom group", () => {
+    expect(groupRoles(sortByMatch(jobs), "match").map((g) => [g.key, g.jobs.length])).toEqual([["4", 2], ["1", 1], ["unjudged", 1], ["filtered", 1]]);
+  });
+
+  it("labels grades and filtered roles", () => {
+    expect(matchLabel({ relevanceStage: "ranked", judgeScore: 3 })).toBe("3/4");
+    expect(matchLabel({ relevanceStage: "embedding_filtered", judgeScore: null })).toBe("Filtered");
+    expect(matchLabel({ relevanceStage: null, judgeScore: null })).toBeNull();
+  });
+
+  it("shows undated roles only at the widest posting window", () => {
+    const filters = { ...DEFAULT_ROLE_FILTERS, types: [] };
+    expect(matchesRoleFilters(job({ postedDaysAgo: null }), { ...filters, maxAge: 90 }, {})).toBe(true);
+    expect(matchesRoleFilters(job({ postedDaysAgo: null }), { ...filters, maxAge: 30 }, {})).toBe(false);
   });
 });

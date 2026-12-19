@@ -11,6 +11,8 @@ import { fitOf, type FitView, locationRegions,
   descriptionParagraphs,
   groupRoles,
   initials,
+  matchLabel,
+  sortByMatch,
   isNewRole,
   matchesRoleFilters,
   postedLabel,
@@ -45,13 +47,15 @@ const STATUSES: { value: StatusView; label: string }[] = [
   { value: "active", label: "Active" }, { value: "new", label: "New (≤3 days)" }, { value: "saved", label: "Saved" }, { value: "applied", label: "Applied" }, { value: "hidden", label: "Hidden" },
 ];
 const FITS: { value: FitView; label: string }[] = [{ value: "yes", label: "Good fit" }, { value: "no", label: "Not a fit" }, { value: "unrated", label: "Not rated yet" }];
-const GROUPS: { value: GroupBy; label: string }[] = [{ value: "day", label: "By day" }, { value: "company", label: "By company" }];
+const GROUPS: { value: GroupBy; label: string }[] = [{ value: "match", label: "Best match" }, { value: "day", label: "By day" }, { value: "company", label: "By company" }];
 const PREFS_KEY = "role-radar:roles-view";
+// Bumped when defaults change in a way saved preferences should pick up (v2: rank by match, show every fit).
+const PREFS_VERSION = 2;
 
-type Prefs = { filters: RoleFilters; groupBy: GroupBy };
+type Prefs = { filters: RoleFilters; groupBy: GroupBy; version?: number };
 
 function loadPrefs(): Prefs {
-  const fallback: Prefs = { filters: DEFAULT_ROLE_FILTERS, groupBy: "day" };
+  const fallback: Prefs = { filters: DEFAULT_ROLE_FILTERS, groupBy: "match" };
   try {
     const stored = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!stored) return fallback;
@@ -59,8 +63,9 @@ function loadPrefs(): Prefs {
     // Older saved preferences used 1/3/7/14-day windows; snap them onto the current choices.
     if (!AGES.some((age) => age.value === filters.maxAge)) filters.maxAge = DEFAULT_ROLE_FILTERS.maxAge;
     if (!Array.isArray(filters.locations)) filters.locations = [];
-    if (!Array.isArray(filters.fits)) filters.fits = DEFAULT_ROLE_FILTERS.fits;
-    return { filters, groupBy: stored.groupBy === "company" ? "company" : "day" };
+    if (!Array.isArray(filters.fits) || stored.version !== PREFS_VERSION) filters.fits = DEFAULT_ROLE_FILTERS.fits;
+    if (stored.version !== PREFS_VERSION) return { filters, groupBy: "match" };
+    return { filters, groupBy: stored.groupBy === "company" || stored.groupBy === "day" ? stored.groupBy : "match" };
   } catch {
     return fallback;
   }
@@ -70,7 +75,7 @@ const DRILL_LABEL: Record<JobFilter["kind"], string> = { company: "Company", key
 
 export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill, onClearDrill, onRefresh }: Props) {
   const [filters, setFilters] = useState<RoleFilters>(DEFAULT_ROLE_FILTERS);
-  const [groupBy, setGroupBy] = useState<GroupBy>("day");
+  const [groupBy, setGroupBy] = useState<GroupBy>("match");
   const [companyQuery, setCompanyQuery] = useState("");
   const [locationQuery, setLocationQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -89,7 +94,7 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
 
   useEffect(() => {
     if (!prefsReady) return;
-    try { window.localStorage.setItem(PREFS_KEY, JSON.stringify({ filters: { ...filters, query: "" }, groupBy })); } catch { /* preferences are a convenience */ }
+    try { window.localStorage.setItem(PREFS_KEY, JSON.stringify({ filters: { ...filters, query: "" }, groupBy, version: PREFS_VERSION })); } catch { /* preferences are a convenience */ }
   }, [filters, groupBy, prefsReady]);
 
   // A drill-down from the Sources tab should show every matching role, so clear rail filters that could hide them.
@@ -101,7 +106,10 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
   const toggleIn = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
 
   const scoped = useMemo(() => jobs.filter((job) => jobMatchesFilter(job, drill)), [jobs, drill]);
-  const visible = useMemo(() => sortRoles(scoped.filter((job) => matchesRoleFilters(job, filters, marks))), [scoped, filters, marks]);
+  const visible = useMemo(() => {
+    const kept = scoped.filter((job) => matchesRoleFilters(job, filters, marks));
+    return groupBy === "match" ? sortByMatch(kept) : sortRoles(kept);
+  }, [scoped, filters, marks, groupBy]);
   const groups = useMemo(() => groupRoles(visible, groupBy), [visible, groupBy]);
   const orderedIds = useMemo(() => groups.flatMap((group) => group.jobs.map((job) => job.id)), [groups]);
   const selected = useMemo(() => jobs.find((job) => job.id === selectedId) ?? null, [jobs, selectedId]);
@@ -281,7 +289,7 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
           <section className="role-group" key={group.key}>
             <h2>{group.label} <em>{group.jobs.length}</em></h2>
             {group.jobs.map((job) => (
-              <RoleRow key={job.id} job={job} mark={marks[job.id]} isNew={isNewRole(job, marks)} selected={job.id === selectedId} showAge={groupBy === "company"} onSelect={() => select(job.id)} />
+              <RoleRow key={job.id} job={job} mark={marks[job.id]} isNew={isNewRole(job, marks)} selected={job.id === selectedId} showAge={groupBy !== "day"} onSelect={() => select(job.id)} />
             ))}
           </section>
         ))}
@@ -323,7 +331,7 @@ function RoleRow({ job, mark, isNew, selected, showAge, onSelect }: { job: RoleJ
         <span className="role-meta"><b>{job.company}</b> · {shortLocation(job.location)}{job.department ? ` · ${job.department}` : ""}</span>
       </span>
       <span className="role-side">
-        {job.fit === "yes" && <span className="pill fit" title={job.fitReason ?? undefined}>Fit</span>}
+        <MatchPill job={job} />
         {mark === "saved" && <span className="pill saved">Saved</span>}
         {mark === "applied" && <span className="pill applied">Applied</span>}
         {job.remote && <span className="pill remote">Remote</span>}
@@ -332,6 +340,16 @@ function RoleRow({ job, mark, isNew, selected, showAge, onSelect }: { job: RoleJ
       </span>
     </button>
   );
+}
+
+function MatchPill({ job, fallbackToFit = false }: { job: RoleJob; fallbackToFit?: boolean }) {
+  const label = matchLabel(job);
+  if (label) {
+    const good = (job.judgeScore ?? -1) >= 3;
+    return <span className={good ? "pill fit" : "pill nofit"} title={job.judgeReason ?? undefined}>{label}</span>;
+  }
+  if (fallbackToFit && job.fit) return <span className={job.fit === "yes" ? "pill fit" : "pill nofit"}>{job.fit === "yes" ? "Good fit" : "Not a fit"}</span>;
+  return null;
 }
 
 function RoleDetail({ job, mark, onMark, onBack }: { job: RoleJob; mark?: MarkStatus; onMark: (jobId: string, status: MarkStatus) => void; onBack: () => void }) {
@@ -351,7 +369,7 @@ function RoleDetail({ job, mark, onMark, onBack }: { job: RoleJob; mark?: MarkSt
         <dt>Location</dt><dd>{job.location || "Not listed"}{job.remote && <span className="pill remote">Remote</span>}</dd>
         {job.department && <><dt>Team</dt><dd>{job.department}</dd></>}
         {job.employmentType && <><dt>Type</dt><dd>{job.employmentType}</dd></>}
-        {job.fit && <><dt>Fit</dt><dd><span className={job.fit === "yes" ? "pill fit" : "pill nofit"}>{job.fit === "yes" ? "Good fit" : "Not a fit"}</span>{job.fitReason && <span className="fit-reason">{job.fitReason}</span>}</dd></>}
+        {(job.relevanceStage || job.fit) && <><dt>Match</dt><dd><MatchPill job={job} fallbackToFit />{(job.judgeReason ?? job.fitReason) && <span className="fit-reason">{job.judgeReason ?? job.fitReason}</span>}{typeof job.embeddingScore === "number" && <span className="fit-reason">Embedding score {job.embeddingScore.toFixed(3)}{job.relevanceStage === "embedding_filtered" ? " (below the filter threshold, so the LLM didn't grade it)" : ""}</span>}</dd></>}
         <dt>Role type</dt><dd><TypePill job={job} full /></dd>
         <dt>Source</dt><dd>{job.ats}</dd>
       </dl>
