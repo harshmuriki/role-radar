@@ -171,7 +171,9 @@ export function Dashboard() {
 
   async function signOut() {
     await supabase.auth.signOut();
-    // Also end the Pocket ID session; it redirects back here afterwards.
+    // Also end the Pocket ID session (shared by every Pocket ID app). Pocket ID v2 only honours
+    // post_logout_redirect_uri with an id_token_hint, which Supabase doesn't expose, so the
+    // user ends on Pocket ID's login page.
     window.location.assign(pocketIdLogoutUrl(window.location.origin));
   }
 
