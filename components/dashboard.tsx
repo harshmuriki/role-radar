@@ -13,7 +13,7 @@ import { useJobMarks } from "@/components/use-job-marks";
 import type { RoleJob } from "@/lib/roles";
 import type { Company, JobFilter } from "@/lib/sources";
 import { scanStatusMessage, type ScanRequestResult } from "@/lib/scan-request";
-import { accessDeniedMessage, pocketIdLogoutUrl } from "@/lib/access";
+import { accessDeniedMessage } from "@/lib/access";
 import { currentDaysAgo } from "@/lib/roles";
 
 type Job = RoleJob;
@@ -170,11 +170,8 @@ export function Dashboard() {
   }
 
   async function signOut() {
+    // Role Radar only: the Pocket ID session is shared with other apps, so leave it alone.
     await supabase.auth.signOut();
-    // Also end the Pocket ID session (shared by every Pocket ID app). Pocket ID v2 only honours
-    // post_logout_redirect_uri with an id_token_hint, which Supabase doesn't expose, so the
-    // user ends on Pocket ID's login page.
-    window.location.assign(pocketIdLogoutUrl(window.location.origin));
   }
 
   async function signInWithPocketId() {
