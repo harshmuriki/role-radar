@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "judge_model": "gpt-6-luna",
+  "embedding_model": "text-embedding-3-small",
+  "embedding_min_score": -0.03,
+  "profile": "A robotics PhD student looking for summer 2027 research internships. A fit is an internship, co-op or student researcher role doing research or research engineering in robot learning, vision-language(-action) models, memory and retrieval for robot policies, task and motion planning, manipulation, perception, world models, reinforcement or imitation learning, or applied machine learning research. Not a fit: full-time roles, and internships in operations, business, product or industrial design, manufacturing, IT, security, sales, or general software engineering with no research or ML component.",
+  "positive_anchors": [
+    "Research intern in robot learning: imitation learning, reinforcement learning and vision-language-action policies for robot manipulation.",
+    "Perception research internship: computer vision, 3D scene understanding, SLAM and multimodal models for robots or autonomous vehicles.",
+    "Machine learning research intern training foundation models, world models or embodied AI agents; PhD student researcher.",
+    "Robotics research intern working on task and motion planning, dexterous manipulation and learning-based control.",
+    "Applied scientist or research scientist intern in deep learning, large language models, and memory and retrieval for agents."
+  ],
+  "negative_anchors": [
+    "Embedded software or firmware intern writing C and C++ for microcontrollers, device drivers and real-time operating systems.",
+    "Test automation, QA or validation intern building test frameworks, hardware-in-the-loop rigs and CI pipelines.",
+    "Middleware, platform and developer productivity intern working on build systems, DevOps tooling and internal infrastructure.",
+    "Defense mission software intern building command-and-control and battlefield networking applications.",
+    "Manufacturing, process, mechanical or electrical engineering intern supporting production lines and hardware builds.",
+    "Business, operations, sales, marketing, finance, recruiting or people operations intern.",
+    "General full-stack web or mobile software engineering intern building product features and APIs."
+  ]
+}

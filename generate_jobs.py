@@ -23,7 +23,7 @@ from ats_scrapers.scrapers import get_scraper
 from ats_scrapers.scrapers.workday import WorkdayScraper
 from supabase import Client, create_client
 
-from fit_check import asker_from_env, rate_jobs
+import relevance
 
 ROOT = Path(__file__).parent
 DEFAULT_COMPANIES = ROOT / "data" / "companies.json"
@@ -140,6 +140,10 @@ def job_matches(job: Job, filters: dict[str, Any]) -> bool:
         return False
     if filters.get("posted_within_days") is not None:
         days = age_in_days(job)
+        # Some boards (Google, Gem, Rippling) never publish a posting date;
+        # allow_undated lets those sources through instead of dropping everything.
+        if days is None and filters.get("allow_undated") is True:
+            return True
         if days is None or days > int(filters["posted_within_days"]):
             return False
     return True
@@ -260,18 +264,35 @@ def with_retries(call: Any, attempts: int = 3, delay: float = 2.0) -> Any:
             time.sleep(delay * attempt)
 
 
-def rate_job_fit(client: Client, user_id: str, jobs: list[dict[str, Any]]) -> None:
-    """Add the AI fit rating to each job, reusing ratings already stored for this account."""
-    ask = asker_from_env()
-    previous = {
-        row["id"]: row
-        for row in with_retries(lambda: client.table("role_radar_jobs").select("id, title, fit, fit_reason, fit_checked_at").eq("user_id", user_id).execute()).data
-    }
-    reused, rated, failed = rate_jobs(jobs, previous, ask)
-    if ask:
-        print(f"Fit check: {rated} newly rated, {reused} reused, {failed} failed.", flush=True)
+def previous_relevance() -> dict[str, dict[str, Any]]:
+    """Stored grades for this account's jobs, so unchanged postings aren't re-judged."""
+    if not os.getenv("SUPABASE_SECRET_KEY"):
+        return {}
+    client = supabase_admin_client()
+    user_id = worker_user_id(client)
+    rows = with_retries(lambda: client.table("role_radar_jobs").select(
+        "id, relevance_key, judge_score, judge_reason, judge_model, judged_at").eq("user_id", user_id).execute()).data
+    return {row["id"]: row for row in rows}
+
+
+def rank_by_relevance(jobs: list[dict[str, Any]]) -> None:
+    """Embedding pre-filter + LLM judge; sorts ``jobs`` best first. Never fails the scan."""
+    config = relevance.load_config()
+    embed, judge = relevance.clients_from_env(config)
+    try:
+        previous = previous_relevance()
+    except Exception as exc:  # a missing column or network blip shouldn't block the scan
+        print(f"Could not load earlier grades ({exc}); grading from scratch.", flush=True)
+        previous = {}
+    stats = relevance.rank_jobs(jobs, previous, config, embed, judge)
+    if embed or judge:
+        print(
+            f"Relevance: {stats['filtered']} removed by embeddings, {stats['judged']} judged by {config['judge_model']}, "
+            f"{stats['reused']} reused, {stats['failed']} failed.",
+            flush=True,
+        )
     else:
-        print(f"Fit check off (no OPENAI_API_KEY); kept {reused} earlier ratings.", flush=True)
+        print(f"Relevance ranking off (no OPENAI_API_KEY); reused {stats['reused']} earlier grades.", flush=True)
 
 
 def publish_to_supabase(
@@ -286,7 +307,6 @@ def publish_to_supabase(
         )
     client: Client = create_client(os.getenv("SUPABASE_URL", DEFAULT_SUPABASE_URL), secret_key)
     user_id = worker_user_id(client)
-    rate_job_fit(client, user_id, jobs)
     run = (
         client.table("role_radar_runs")
         .insert(
@@ -321,6 +341,14 @@ def publish_to_supabase(
             "fit": job.get("fit"),
             "fit_reason": job.get("fitReason"),
             "fit_checked_at": job.get("fitCheckedAt"),
+            "relevance_stage": job.get("relevanceStage"),
+            "relevance_key": job.get("relevanceKey"),
+            "embedding_score": job.get("embeddingScore"),
+            "judge_score": job.get("judgeScore"),
+            "judge_reason": job.get("judgeReason"),
+            "judge_model": job.get("judgeModel"),
+            "judged_at": job.get("judgedAt"),
+            "rank_score": job.get("rankScore"),
             "updated_at": datetime.now(UTC).isoformat(),
         }
         for job in jobs
@@ -462,13 +490,14 @@ def main() -> None:
         name, url = company["name"].strip(), company["url"].strip()
         print(f"[{index}/{len(companies)}] {name or url}")
         try:
-            jobs = scraper_for(
+            scraper = scraper_for(
                 url,
                 name,
                 needs_description,
                 company.get("ats_type"),
                 company.get("ats_slug"),
-            ).fetch()
+            )
+            jobs = scraper.fetch()
             fetched += len(jobs)
             company_filters = dict(filters)
             if company.get("posted_within_days") is not None:
@@ -476,7 +505,15 @@ def main() -> None:
             for key, value in (company.get("role_filters") or {}).items():
                 if value not in (None, [], ""):
                     company_filters[key] = value
-            matches = [serialise_job(job, name) for job in jobs if job_matches(job, company_filters)]
+            matched = [job for job in jobs if job_matches(job, company_filters)]
+            if matched and not needs_description:
+                # Descriptions are fetched only for keyword matches: boards like Workday need one
+                # request per posting, and the relevance ranking needs the description text.
+                try:
+                    scraper.enrich_descriptions(matched)
+                except Exception as exc:
+                    print(f"  Could not fetch descriptions: {exc}")
+            matches = [serialise_job(job, name) for job in matched]
             all_jobs.extend(matches)
             print(f"  {len(matches)} relevant / {len(jobs)} fetched")
         except Exception as exc:
@@ -484,6 +521,7 @@ def main() -> None:
             print(f"  ERROR: {exc}")
 
     all_jobs.sort(key=lambda job: (job["postedDaysAgo"] is None, job["postedDaysAgo"] or 9999, job["title"] or ""))
+    rank_by_relevance(all_jobs)
     generated_at = datetime.now(UTC).isoformat()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps({"generatedAt": generated_at, "filters": filters, "fetched": fetched, "jobs": all_jobs, "failures": failures}, indent=2, default=str), encoding="utf-8")

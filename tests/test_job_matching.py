@@ -26,6 +26,14 @@ class JobMatchingTests(unittest.TestCase):
     def test_title_keywords_are_required(self):
         self.assertFalse(job_matches(job(title="Senior Autonomy Engineer"), INTERN_FILTERS))
 
+    def test_undated_jobs_fail_the_age_filter_by_default(self):
+        self.assertFalse(job_matches(job(), {**INTERN_FILTERS, "posted_within_days": 90}))
+
+    def test_allow_undated_keeps_undated_jobs_but_not_other_mismatches(self):
+        filters = {**INTERN_FILTERS, "posted_within_days": 90, "allow_undated": True}
+        self.assertTrue(job_matches(job(), filters))
+        self.assertFalse(job_matches(job(title="Marketing Intern"), filters))
+
 
 if __name__ == "__main__":
     unittest.main()

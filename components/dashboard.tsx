@@ -84,6 +84,11 @@ export function Dashboard() {
           description: job.description,
           fit: job.fit ?? null,
           fitReason: job.fit_reason ?? null,
+          relevanceStage: job.relevance_stage ?? null,
+          embeddingScore: job.embedding_score ?? null,
+          judgeScore: job.judge_score ?? null,
+          judgeReason: job.judge_reason ?? null,
+          rankScore: job.rank_score ?? null,
         })),
       );
     } catch {
