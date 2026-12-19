@@ -89,6 +89,20 @@ shows `healthy` or `unhealthy`. Tunables (set in `.env` or `.env.<name>`):
 If a worker restarts during a scan, it marks that scan as failed on startup so
 the dashboard stops waiting for it.
 
+## AI fit check (optional)
+
+After keyword filtering, the worker can ask a cheap OpenAI model whether each
+matched job fits the account (for example "summer research internship"), and
+the dashboard's **Research fit** filter shows only good fits by default. Each job
+is rated once and the rating is reused on later scans while its title is unchanged.
+
+Set in the account's environment (sigillo or `.env.<name>`):
+
+- `OPENAI_API_KEY`: turns the check on. Without it jobs stay "Not rated yet".
+- `OPENAI_FIT_MODEL`: model name (default `gpt-4o-mini`).
+- `ROLE_RADAR_FIT_PROFILE`: plain-language description of a good fit. The default
+  describes robotics/ML research internships for summer 2027 (see `fit_check.py`).
+
 ## Run a full scan manually
 
 The worker handles test requests. To publish the latest jobs for this account, run:

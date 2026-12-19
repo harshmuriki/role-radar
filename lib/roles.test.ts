@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  locationRegions,
   DEFAULT_ROLE_FILTERS,
   classifyRole,
   descriptionParagraphs,
@@ -38,7 +39,7 @@ describe("classifyRole", () => {
 });
 
 describe("matchesRoleFilters", () => {
-  const filters = { ...DEFAULT_ROLE_FILTERS, types: [] };
+  const filters = { ...DEFAULT_ROLE_FILTERS, types: [], maxAge: 7 };
   it("filters by posting age and treats unknown dates as too old", () => {
     expect(matchesRoleFilters(job({ postedDaysAgo: 7 }), filters, {})).toBe(true);
     expect(matchesRoleFilters(job({ postedDaysAgo: 8 }), filters, {})).toBe(false);
@@ -63,6 +64,40 @@ describe("matchesRoleFilters", () => {
     expect(matchesRoleFilters(warehouse, { ...filters, types: ["research"] }, {})).toBe(false);
     expect(matchesRoleFilters(warehouse, { ...filters, types: ["research"] }, {}, "types")).toBe(true);
     expect(matchesRoleFilters(job({}), { ...filters, companies: ["Other Co"] }, {})).toBe(false);
+  });
+  it("filters by AI fit, treating missing ratings as unrated", () => {
+    const fitFilters = { ...filters, fits: ["yes" as const, "unrated" as const] };
+    expect(matchesRoleFilters(job({ fit: "yes" }), fitFilters, {})).toBe(true);
+    expect(matchesRoleFilters(job({ fit: null }), fitFilters, {})).toBe(true);
+    expect(matchesRoleFilters(job({ fit: "no" }), fitFilters, {})).toBe(false);
+    expect(matchesRoleFilters(job({ fit: "no" }), { ...filters, fits: [] }, {})).toBe(true);
+  });
+  it("filters by location region and can skip it for counts", () => {
+    const zurich = job({ location: "Zurich, Switzerland" });
+    expect(matchesRoleFilters(zurich, { ...filters, locations: ["United States"] }, {})).toBe(false);
+    expect(matchesRoleFilters(zurich, { ...filters, locations: ["Switzerland", "California"] }, {})).toBe(true);
+    expect(matchesRoleFilters(zurich, { ...filters, locations: ["United States"] }, {}, "locations")).toBe(true);
+  });
+});
+
+describe("locationRegions", () => {
+  it("maps US state codes and names to the state plus United States", () => {
+    expect(locationRegions("Foster City, CA")).toEqual(["United States", "California"]);
+    expect(locationRegions("San Mateo, California, United States")).toEqual(["United States", "California"]);
+    expect(locationRegions("Columbus, Ohio")).toEqual(["United States", "Ohio"]);
+  });
+  it("splits multi-location strings and ignores parentheses", () => {
+    expect(locationRegions("Pensacola, FL or Houston, TX").sort()).toEqual(["Florida", "Texas", "United States"]);
+    expect(locationRegions("Boston (Somerville); Zurich, Switzerland").sort()).toEqual(["Massachusetts", "Switzerland", "United States"]);
+  });
+  it("knows common bare city names and remote roles", () => {
+    expect(locationRegions("San Francisco Bay Area")).toEqual(["United States", "California"]);
+    expect(locationRegions("Singapore Office")).toEqual(["Singapore"]);
+    expect(locationRegions("Remote - US", false)).toEqual(["Remote", "United States"]);
+    expect(locationRegions(null, true)).toEqual(["Remote"]);
+  });
+  it("does not read 'Cambridge, MA' as the UK", () => {
+    expect(locationRegions("Cambridge, MA")).toEqual(["United States", "Massachusetts"]);
   });
 });
 
