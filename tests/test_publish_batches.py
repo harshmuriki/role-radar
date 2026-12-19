@@ -8,6 +8,7 @@ import generate_jobs
 class Recorder:
     def __init__(self):
         self.upserts = []
+        self.ops = []
 
     def table(self, name):
         return Query(self, name)
@@ -26,6 +27,11 @@ class Query:
         return self
 
     def delete(self):
+        self.rec.ops.append((self.name, "delete"))
+        return self
+
+    def update(self, payload):
+        self.rec.ops.append((self.name, "update", sorted(payload)))
         return self
 
     def select(self, *_):
@@ -54,6 +60,8 @@ class PublishBatchTests(unittest.TestCase):
         create_client.return_value = rec
         generate_jobs.publish_to_supabase([fake_job(i) for i in range(176)], source_count=1, fetched_count=176)
         self.assertEqual(rec.upserts, [20] * 8 + [16])
+        # The run is marked complete last, after every job is published and stale ones removed.
+        self.assertEqual(rec.ops[-1], ("role_radar_runs", "update", ["completed_at"]))
 
 
 

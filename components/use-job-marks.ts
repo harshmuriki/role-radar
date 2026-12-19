@@ -19,7 +19,15 @@ export function useJobMarks(userId: string | null) {
     if (!userId) { setMarks({}); return; }
     let cancelled = false;
     void (async () => {
-      const { data, error } = await supabase.from("role_radar_job_marks").select("job_id, status").eq("user_id", userId);
+      // Page past PostgREST's 1000-row cap; marks accumulate over time.
+      const data: { job_id: string; status: string }[] = [];
+      let error = null;
+      for (let from = 0; ; from += 1000) {
+        const page = await supabase.from("role_radar_job_marks").select("job_id, status").eq("user_id", userId).order("job_id").range(from, from + 999);
+        if (page.error) { error = page.error; break; }
+        data.push(...(page.data ?? []));
+        if ((page.data ?? []).length < 1000) break;
+      }
       if (cancelled) return;
       if (error) { setSyncError("Saved, applied and hidden marks can't be stored yet, so they'll reset when you reload."); return; }
       setSyncError("");

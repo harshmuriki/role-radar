@@ -243,7 +243,7 @@ export function groupRoles<T extends Pick<RoleJob, "postedDaysAgo" | "company" |
   }
   const groups = new Map<string, RoleGroup<T>>();
   for (const job of jobs) {
-    const key = by === "day" ? String(job.postedDaysAgo ?? "unknown") : job.company;
+    const key = by === "day" ? (job.postedDaysAgo == null ? "unknown" : String(Math.max(0, job.postedDaysAgo))) : job.company;
     const label = by === "day" ? postedLabel(job.postedDaysAgo) : job.company;
     if (!groups.has(key)) groups.set(key, { key, label, jobs: [] });
     groups.get(key)!.jobs.push(job);
@@ -315,10 +315,31 @@ export function companyHue(name: string): number {
   return hue;
 }
 
-/** Next/previous id for keyboard navigation; starts at the first row when nothing is selected. */
-export function stepSelection(ids: string[], current: string | null, delta: 1 | -1): string | null {
+/**
+ * Next/previous id for keyboard navigation; starts at the first row when nothing is selected.
+ * `lastIndex` is where `current` last sat, so stepping after it leaves the list (e.g. hidden)
+ * continues from that spot instead of jumping back to the top.
+ */
+export function stepSelection(ids: string[], current: string | null, delta: 1 | -1, lastIndex = -1): string | null {
   if (!ids.length) return null;
   const index = current ? ids.indexOf(current) : -1;
+  if (index === -1 && current && lastIndex >= 0) return ids[Math.min(ids.length - 1, Math.max(0, delta === 1 ? lastIndex : lastIndex - 1))];
   if (index === -1) return ids[0];
   return ids[Math.min(ids.length - 1, Math.max(0, index + delta))];
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Age in days as of `now`, not as of the scan: the stored value goes stale when the
+ * worker hasn't run for a while. Uses the posting date when there is one, otherwise
+ * ages the stored value by the time since the scan.
+ */
+export function currentDaysAgo(postedAt: string | null, storedDaysAgo: number | null, scannedAt: string | null, now = Date.now()): number | null {
+  const posted = postedAt ? Date.parse(postedAt) : Number.NaN;
+  if (!Number.isNaN(posted)) return Math.max(0, Math.floor((now - posted) / DAY_MS));
+  if (storedDaysAgo == null) return null;
+  const scanned = scannedAt ? Date.parse(scannedAt) : Number.NaN;
+  const sinceScan = Number.isNaN(scanned) ? 0 : Math.max(0, Math.floor((now - scanned) / DAY_MS));
+  return Math.max(0, storedDaysAgo) + sinceScan;
 }

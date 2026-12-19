@@ -33,7 +33,11 @@ export function useCompanies(enabled: boolean) {
     await loadTests();
   }, [loadTests]);
 
-  useEffect(() => { if (enabled) void reload(); }, [enabled, reload]);
+  useEffect(() => {
+    if (enabled) { void reload(); return; }
+    // Signed out or switching accounts: never keep showing the previous account's sources.
+    setCompanies([]); setTests([]); setError(""); setNotice("");
+  }, [enabled, reload]);
 
   async function removeCompany(id: string) {
     setBusy(true);
@@ -72,7 +76,11 @@ export function useCompanies(enabled: boolean) {
           return;
         }
       }
-      setError(`Test request for ${company.name} did not finish within 90 seconds. Confirm your local worker is running.`);
+      // The worker runs tests between scans, so a running scan delays them.
+      const { data: running } = await supabase.from("role_radar_scan_requests").select("id").eq("status", "running").limit(1);
+      setError(running?.length
+        ? `Test for ${company.name} is queued behind the scan that is running now; it will finish after the scan.`
+        : `Test request for ${company.name} did not finish within 90 seconds. Confirm your local worker is running.`);
     } catch (testError) {
       setNotice("");
       setError(testError instanceof Error ? testError.message : "Could not run the test.");

@@ -1,4 +1,15 @@
-export type RoleFilters = { title?: string[]; exclude_any?: string[]; location?: string[]; remote?: boolean };
+export type RoleFilters = {
+  title?: string[];
+  exclude_any?: string[];
+  location?: string[];
+  remote?: boolean;
+  /** Worker-only keys the form does not edit; they must survive a save. */
+  role?: string[];
+  allow_undated?: boolean;
+  search_text?: string;
+  workday_facets?: Record<string, string[]>;
+  workday_max_results?: number;
+};
 
 export type Company = {
   id: string;

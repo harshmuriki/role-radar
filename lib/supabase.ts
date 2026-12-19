@@ -8,5 +8,6 @@ if (!url || !publishableKey) {
 }
 
 export const supabase = createClient(url, publishableKey, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  // PKCE: Pocket ID returns a one-time ?code= instead of putting tokens in the URL fragment.
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
 });

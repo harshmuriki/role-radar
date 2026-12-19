@@ -60,6 +60,9 @@ function loadPrefs(): Prefs {
     const stored = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? "null") as Partial<Prefs> | null;
     if (!stored) return fallback;
     const filters = { ...DEFAULT_ROLE_FILTERS, ...stored.filters, query: "" };
+    if (!Array.isArray(filters.types)) filters.types = DEFAULT_ROLE_FILTERS.types;
+    if (!Array.isArray(filters.companies)) filters.companies = [];
+    if (!STATUSES.some(({ value }) => value === filters.status)) filters.status = DEFAULT_ROLE_FILTERS.status;
     // Older saved preferences used 1/3/7/14-day windows; snap them onto the current choices.
     if (!AGES.some((age) => age.value === filters.maxAge)) filters.maxAge = DEFAULT_ROLE_FILTERS.maxAge;
     if (!Array.isArray(filters.locations)) filters.locations = [];
@@ -93,13 +96,18 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
   }, []);
 
   useEffect(() => {
-    if (!prefsReady) return;
+    // Drill-down overrides are temporary: never persist them over the user's saved filters.
+    if (!prefsReady || drill) return;
     try { window.localStorage.setItem(PREFS_KEY, JSON.stringify({ filters: { ...filters, query: "" }, groupBy, version: PREFS_VERSION })); } catch { /* preferences are a convenience */ }
-  }, [filters, groupBy, prefsReady]);
+  }, [filters, groupBy, prefsReady, drill]);
 
   // A drill-down from the Sources tab should show every matching role, so clear rail filters that could hide them.
+  // Clearing the drill restores the saved filters.
+  const hadDrill = useRef(false);
   useEffect(() => {
     if (drill) setFilters((current) => ({ ...current, query: "", types: [], companies: [], locations: [], fits: [], status: "active", maxAge: 90 }));
+    else if (hadDrill.current) setFilters(loadPrefs().filters);
+    hadDrill.current = Boolean(drill);
   }, [drill]);
 
   const update = (patch: Partial<RoleFilters>) => setFilters((current) => ({ ...current, ...patch }));
@@ -143,6 +151,12 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
       .sort((a, b) => Number(filters.locations.includes(b)) - Number(filters.locations.includes(a)) || (locationCounts.get(b) ?? 0) - (locationCounts.get(a) ?? 0) || a.localeCompare(b));
   }, [jobs, locationQuery, locationCounts, filters.locations]);
 
+  const lastIndex = useRef(-1);
+  useEffect(() => {
+    const index = selectedId ? orderedIds.indexOf(selectedId) : -1;
+    if (index !== -1) lastIndex.current = index;
+  }, [orderedIds, selectedId]);
+
   // Keep a role selected on wide screens so the detail pane is never empty when roles exist.
   useEffect(() => {
     if (selectedId && orderedIds.includes(selectedId)) return;
@@ -169,8 +183,8 @@ export function RolesWorkbench({ jobs, loading, marks, onMark, syncError, drill,
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const { orderedIds: ids, selectedId: current, selected: job, onMark: mark } = keyState.current;
-      if (event.key === "j" || event.key === "ArrowDown") { event.preventDefault(); select(stepSelection(ids, current, 1), true); }
-      else if (event.key === "k" || event.key === "ArrowUp") { event.preventDefault(); select(stepSelection(ids, current, -1), true); }
+      if (event.key === "j" || event.key === "ArrowDown") { event.preventDefault(); select(stepSelection(ids, current, 1, lastIndex.current), true); }
+      else if (event.key === "k" || event.key === "ArrowUp") { event.preventDefault(); select(stepSelection(ids, current, -1, lastIndex.current), true); }
       else if (job && event.key === "s") mark(job.id, "saved");
       else if (job && event.key === "a") mark(job.id, "applied");
       else if (job && event.key === "h") mark(job.id, "hidden");
@@ -360,7 +374,7 @@ function RoleDetail({ job, mark, onMark, onBack }: { job: RoleJob; mark?: MarkSt
       <div className="detail-company"><Monogram name={job.company} size="lg" /><span><b>{job.company}</b><br />{postedLabel(job.postedDaysAgo)}</span></div>
       <h2>{job.title}</h2>
       <div className="detail-actions">
-        <a id="open-posting" className="action primary" href={job.url} target="_blank" rel="noreferrer">Open posting<ArrowUpRight size={15} /></a>
+        <a id="open-posting" className="action primary" href={/^https?:\/\//i.test(job.url) ? job.url : undefined} target="_blank" rel="noreferrer">Open posting<ArrowUpRight size={15} /></a>
         <button className="action" aria-pressed={mark === "saved"} onClick={() => onMark(job.id, "saved")}>{mark === "saved" ? "Saved" : "Save"}<kbd>s</kbd></button>
         <button className="action" aria-pressed={mark === "applied"} onClick={() => onMark(job.id, "applied")}>{mark === "applied" ? "Applied" : "Mark applied"}<kbd>a</kbd></button>
         <button className="action" aria-pressed={mark === "hidden"} onClick={() => onMark(job.id, "hidden")}>{mark === "hidden" ? "Hidden" : "Hide"}<kbd>h</kbd></button>

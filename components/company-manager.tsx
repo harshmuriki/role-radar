@@ -36,10 +36,12 @@ export function CompanyManager({ state, editRequest }: { state: CompaniesState; 
 
   async function saveCompany(event: FormEvent) {
     event.preventDefault(); setError("");
-    if ((atsType && !atsSlug) || (!atsType && atsSlug)) { setError("Add both the ATS platform and its company slug, or leave both blank for auto-detection."); return; }
-    const role_filters: Filters = { title: split(include), exclude_any: split(exclude), location: split(locations) };
-    if (remote !== "any") role_filters.remote = remote === "remote";
-    const payload = { name: name.trim(), careers_url: url.trim(), posted_within_days: Number(days), ats_type: atsType.trim() || null, ats_slug: atsSlug.trim() || null, role_filters };
+    const ats = atsType.trim().toLowerCase(); const slug = atsSlug.trim();
+    if (Boolean(ats) !== Boolean(slug)) { setError("Add both the ATS platform and its company slug, or leave both blank for auto-detection."); return; }
+    // Keep keys the form doesn't show (role, allow_undated, search_text, workday_*).
+    const role_filters: Filters = { ...(editing?.role_filters ?? {}), title: split(include), exclude_any: split(exclude), location: split(locations) };
+    if (remote === "any") delete role_filters.remote; else role_filters.remote = remote === "remote";
+    const payload = { name: name.trim(), careers_url: url.trim(), posted_within_days: Number(days), ats_type: ats || null, ats_slug: slug || null, role_filters };
     setBusy(true);
     const { error: saveError } = editing ? await supabase.from("role_radar_companies").update(payload).eq("id", editing.id) : await supabase.from("role_radar_companies").insert(payload);
     setBusy(false);
@@ -56,7 +58,7 @@ export function CompanyManager({ state, editRequest }: { state: CompaniesState; 
 
   return <aside className={expanded ? "control-panel company-manager is-editing" : "control-panel company-manager"} ref={panelRef}>
     <div className="panel-heading"><div><p className="eyebrow">Company sources</p><h2>{companies.length} tracked {companies.length === 1 ? "company" : "companies"}</h2></div><Link2 size={20} /></div>
-    <div className="company-list">{companies.map((company) => <div className="company-row" key={company.id}><div><strong>{company.name}</strong><span>{company.role_filters?.title?.length ? company.role_filters.title.join(", ") : "All roles"} · last {company.posted_within_days}d</span></div><div className="company-actions"><button className="edit-company" aria-label={`Test ${company.name}`} onClick={() => void runTest(company)} disabled={busy}><TestTube2 size={14} /></button><button className="edit-company" aria-label={`Edit ${company.name}`} onClick={() => openEditor(company)} disabled={busy}><Pencil size={14} /></button><button className="delete-company" aria-label={`Remove ${company.name}`} onClick={() => void removeCompany(company.id)} disabled={busy}><Trash2 size={14} /></button></div></div>)}</div>
+    <div className="company-list">{companies.map((company) => <div className="company-row" key={company.id}><div><strong>{company.name}</strong><span>{company.role_filters?.title?.length ? company.role_filters.title.join(", ") : "All roles"} · last {company.posted_within_days}d</span></div><div className="company-actions"><button className="edit-company" aria-label={`Test ${company.name}`} onClick={() => void runTest(company)} disabled={busy}><TestTube2 size={14} /></button><button className="edit-company" aria-label={`Edit ${company.name}`} onClick={() => openEditor(company)} disabled={busy}><Pencil size={14} /></button><button className="delete-company" aria-label={`Remove ${company.name}`} onClick={() => { if (!window.confirm(`Stop tracking ${company.name}?`)) return; if (editing?.id === company.id) { resetForm(); setExpanded(false); } void removeCompany(company.id); }} disabled={busy}><Trash2 size={14} /></button></div></div>)}</div>
     <button className="add-company-toggle" onClick={() => { if (expanded) { setExpanded(false); resetForm(); } else openEditor(); }}><Plus size={15} />Add careers site{expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}</button>
     {expanded && <form className="company-form" onSubmit={saveCompany}>
       <p className="filter-intro">Use role keywords to focus each company on exactly the jobs you want.</p>

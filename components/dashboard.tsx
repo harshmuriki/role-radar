@@ -1,7 +1,7 @@
 "use client";
 
 import { LoaderCircle, Radar } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { AppBar, type AppTab } from "@/components/app-bar";
@@ -13,7 +13,8 @@ import { useJobMarks } from "@/components/use-job-marks";
 import type { RoleJob } from "@/lib/roles";
 import type { Company, JobFilter } from "@/lib/sources";
 import { scanStatusMessage, type ScanRequestResult } from "@/lib/scan-request";
-import { accessDeniedMessage } from "@/lib/access";
+import { accessDeniedMessage, pocketIdLogoutUrl } from "@/lib/access";
+import { currentDaysAgo } from "@/lib/roles";
 
 type Job = RoleJob;
 
@@ -23,7 +24,10 @@ type Run = {
   source_count: number;
   fetched_count: number;
   matched_count: number;
+  completed_at: string | null;
 };
+
+const PAGE_SIZE = 1000;
 
 export function Dashboard() {
   const [session, setSession] = useState<Session | null>(null);
@@ -45,13 +49,18 @@ export function Dashboard() {
     setLoading(true);
     setError("");
     try {
-      const { data: latest, error: runError } = await supabase
+      // Show the newest finished scan. A scan still publishing has some jobs moved to its
+      // run already, so include newer unfinished runs too; together they're never partial.
+      const { data: recent, error: runError } = await supabase
         .from("role_radar_runs")
         .select("*")
         .order("generated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .limit(10);
       if (runError) throw runError;
+      const runs = (recent ?? []) as Run[];
+      const doneIndex = runs.findIndex((item) => item.completed_at);
+      const latest = doneIndex === -1 ? runs[0] ?? null : runs[doneIndex];
+      const runIds = doneIndex === -1 ? runs.map((item) => item.id) : runs.slice(0, doneIndex + 1).map((item) => item.id);
 
       setRun(latest);
       if (!latest) {
@@ -59,16 +68,24 @@ export function Dashboard() {
         return;
       }
 
-      const { data: rows, error: jobsError } = await supabase
-        .from("role_radar_jobs")
-        .select("*")
-        .eq("last_seen_run_id", latest.id)
-        .order("posted_days_ago", { ascending: true })
-        .order("title");
-      if (jobsError) throw jobsError;
+      // PostgREST caps each response (max-rows 1000), so page through the scan.
+      const rows: Record<string, any>[] = [];
+      for (let from = 0; ; from += PAGE_SIZE) {
+        const { data: page, error: jobsError } = await supabase
+          .from("role_radar_jobs")
+          .select("*")
+          .in("last_seen_run_id", runIds)
+          .order("posted_days_ago", { ascending: true })
+          .order("title")
+          .order("id")
+          .range(from, from + PAGE_SIZE - 1);
+        if (jobsError) throw jobsError;
+        rows.push(...(page ?? []));
+        if (!page || page.length < PAGE_SIZE) break;
+      }
 
       setJobsData(
-        (rows ?? []).map((job) => ({
+        rows.map((job) => ({
           id: job.id,
           title: job.title,
           company: job.company,
@@ -79,7 +96,7 @@ export function Dashboard() {
           department: job.department,
           postedAt: job.posted_at,
           postedText: job.posted_text,
-          postedDaysAgo: job.posted_days_ago,
+          postedDaysAgo: currentDaysAgo(job.posted_at, job.posted_days_ago, latest.generated_at),
           url: job.url,
           description: job.description,
           fit: job.fit ?? null,
@@ -91,21 +108,41 @@ export function Dashboard() {
           rankScore: job.rank_score ?? null,
         })),
       );
-    } catch {
-      setError("Your account is signed in, but it has not been granted Role Radar access yet.");
+    } catch (loadError) {
+      const message = loadError && typeof loadError === "object" && "message" in loadError ? String(loadError.message) : "";
+      setError(/permission denied|row-level security|42501/i.test(message) || !message
+        ? "Your account is signed in, but it has not been granted Role Radar access yet."
+        : `Could not load roles: ${message}`);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    // Supabase re-emits SIGNED_IN with a new session object on every tab refocus; only
+    // re-check access (and reload) when the signed-in user actually changes.
+    let checkedUserId: string | null = null;
     async function setSessionAccess(nextSession: Session | null) {
       setSession(nextSession);
-      if (!nextSession) {
-        setAccessAllowed(null);
+      const nextUserId = nextSession?.user.id ?? null;
+      if (nextUserId === checkedUserId) return;
+      // Signed out or a different account: drop everything from the previous one first.
+      checkedUserId = nextUserId;
+      setAccessAllowed(null);
+      setRun(null);
+      setJobsData([]);
+      setJobFilter(null);
+      setScanMessage("");
+      setError("");
+      if (!nextUserId) return;
+      // Claims this account's allowlist entry on first sign-in, then reports access.
+      const { data, error: accessError } = await supabase.rpc("role_radar_claim_access");
+      if (checkedUserId !== nextUserId) return; // a newer session change won the race
+      if (accessError) {
+        checkedUserId = null;
+        setError(`Could not check access: ${accessError.message}`);
         return;
       }
-      const { data } = await supabase.rpc("role_radar_access_allowed");
       setAccessAllowed(data === true);
     }
     supabase.auth.getSession().then(async ({ data }) => {
@@ -116,9 +153,12 @@ export function Dashboard() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
+  const userId = session?.user.id ?? null;
+  const userRef = useRef(userId);
+  userRef.current = userId;
   useEffect(() => {
-    if (session && accessAllowed === true) void loadPipeline();
-  }, [accessAllowed, loadPipeline, session]);
+    if (userId && accessAllowed === true) void loadPipeline();
+  }, [accessAllowed, loadPipeline, userId]);
 
   function showJobsFor(filter: JobFilter) {
     setJobFilter(filter);
@@ -127,6 +167,12 @@ export function Dashboard() {
 
   function editCompany(company: Company) {
     setEditRequest({ company, nonce: Date.now() });
+  }
+
+  async function signOut() {
+    await supabase.auth.signOut();
+    // Also end the Pocket ID session; it redirects back here afterwards.
+    window.location.assign(pocketIdLogoutUrl(window.location.origin));
   }
 
   async function signInWithPocketId() {
@@ -157,9 +203,12 @@ export function Dashboard() {
         .single();
       if (requestError || !request) throw new Error(requestError?.message || "Could not start the scan.");
 
-      const deadline = Date.now() + 15 * 60_000;
+      // Worker allows a scan up to SCAN_TIMEOUT_SECONDS (30 min); wait a little longer than that.
+      const deadline = Date.now() + 35 * 60_000;
+      const startedBy = userRef.current;
       while (Date.now() < deadline) {
         await new Promise((resolve) => window.setTimeout(resolve, 1_000));
+        if (userRef.current !== startedBy) return; // signed out or switched account: stop polling
         const { data: current, error: pollError } = await supabase
           .from("role_radar_scan_requests")
           .select("status, error")
@@ -175,7 +224,7 @@ export function Dashboard() {
         if (scan?.status === "failed") throw new Error(scanStatusMessage(scan));
         setScanMessage(scan ? scanStatusMessage(scan) : "Running your scan now…");
       }
-      throw new Error("The scan did not finish within 15 minutes. Confirm your local worker is running.");
+      throw new Error("The scan did not finish within 35 minutes. Confirm your local worker is running.");
     } catch (scanError) {
       setScanMessage("");
       setError(scanError instanceof Error ? scanError.message : "Could not run the scan.");
@@ -210,7 +259,7 @@ export function Dashboard() {
   if (accessAllowed === null) return <main className="auth-page"><LoaderCircle className="spin" /></main>;
 
   if (!accessAllowed) {
-    return <main className="auth-page"><section className="auth-card"><div className="brand auth-brand"><span className="brand-mark"><Radar size={19} /></span><span>Role Radar</span></div><h1>Access restricted</h1><p className="auth-error">{accessDeniedMessage(session.user.email || "This account")}</p><button className="text-button" onClick={() => void supabase.auth.signOut()}>Sign out</button></section></main>;
+    return <main className="auth-page"><section className="auth-card"><div className="brand auth-brand"><span className="brand-mark"><Radar size={19} /></span><span>Role Radar</span></div><h1>Access restricted</h1><p className="auth-error">{accessDeniedMessage(session.user.email || "This account")}</p><button className="text-button" onClick={() => void signOut()}>Sign out</button></section></main>;
   }
 
   const scanLabel = scanBusy ? (scanMessage || "Scan in progress…") : scanMessage || (run ? `Updated ${formatDate(run.generated_at)}` : "No scan yet");
@@ -226,7 +275,7 @@ export function Dashboard() {
         scanLabel={scanLabel}
         onScan={() => void runScanNow()}
         email={session.user.email ?? ""}
-        onSignOut={() => void supabase.auth.signOut()}
+        onSignOut={() => void signOut()}
       />
 
       {error && <p className="banner" role="alert">{error}</p>}

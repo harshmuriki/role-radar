@@ -22,3 +22,8 @@ __pycache__/
 
 # Graphify machine-local cache
 graphify-out/cache/
+
+# Local scan snapshots (may contain private jobs); never ship them in public/
+output/
+public/jobs.json
+public/pipeline.json

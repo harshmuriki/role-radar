@@ -1,7 +1,7 @@
 """Generate static job data from company career URLs with ats-scrapers.
 
 Run this locally on a schedule. It reads data/companies.json and data/filters.json,
-then writes the frontend-ready public/jobs.json and public/pipeline.json files.
+then writes local snapshots to output/jobs.json and output/pipeline.json (never served).
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ import relevance
 ROOT = Path(__file__).parent
 DEFAULT_COMPANIES = ROOT / "data" / "companies.json"
 DEFAULT_FILTERS = ROOT / "data" / "filters.json"
-DEFAULT_OUTPUT = ROOT / "public" / "jobs.json"
-DEFAULT_PIPELINE = ROOT / "public" / "pipeline.json"
+DEFAULT_OUTPUT = ROOT / "output" / "jobs.json"
+DEFAULT_PIPELINE = ROOT / "output" / "pipeline.json"
 DEFAULT_SUPABASE_URL = "https://supabase.harshmuriki.com"
 UPSERT_BATCH_SIZE = 20
 LOCALE_PATH = re.compile(r"^(https://[^/]+\.myworkdayjobs\.com)/(?:[a-z]{2}(?:-[A-Z]{2})?)/([^/?#]+)", re.I)
@@ -286,7 +286,7 @@ def scraper_for(
     normalized = normalize_url(url)
     options = {"include_descriptions": needs_description}
     if ats_type and ats_slug:
-        return get_scraper(ats_type, ats_slug, **options)
+        return get_scraper(ats_type.strip().lower(), ats_slug, **options)
     if WORKDAY_URL.match(normalized):
         scraper = RoleRadarWorkdayScraper.from_url(normalized, **options)
         scraper.search_text = (search_text or "").strip()
@@ -429,6 +429,8 @@ def publish_to_supabase(
         .neq("last_seen_run_id", run_id)
         .execute()
     )
+    # Only now is the run whole; the dashboard ignores runs without completed_at.
+    client.table("role_radar_runs").update({"completed_at": datetime.now(UTC).isoformat()}).eq("id", run_id).execute()
     print(f"Published scan {run_id} to Supabase.")
 
 
@@ -443,7 +445,7 @@ def process_queued_tests(client: Client, user_id: str) -> int:
     """Run source tests queued by this worker's account only. Returns how many ran."""
     tests = (
         client.table("role_radar_company_tests")
-        .select("id, user_id, company_id, role_radar_companies(name, careers_url, ats_type, ats_slug)")
+        .select("id, user_id, company_id, role_radar_companies(user_id, name, careers_url, ats_type, ats_slug, role_filters)")
         .eq("status", "queued")
         .eq("user_id", user_id)
         .execute()
@@ -451,8 +453,16 @@ def process_queued_tests(client: Client, user_id: str) -> int:
     )
     for test in tests:
         source = test["role_radar_companies"]
+        if not source or source.get("user_id") != user_id:
+            # Only test companies the requester owns; never leak another account's board.
+            client.table("role_radar_company_tests").update({"status": "failed", "error": "Company not found.", "tested_at": datetime.now(UTC).isoformat()}).eq("id", test["id"]).eq("user_id", user_id).execute()
+            continue
         try:
-            jobs = scraper_for(source["careers_url"], source["name"], False, source.get("ats_type"), source.get("ats_slug")).fetch()
+            rf = source.get("role_filters") or {}
+            jobs = scraper_for(
+                source["careers_url"], source["name"], False, source.get("ats_type"), source.get("ats_slug"),
+                search_text=rf.get("search_text"), workday_facets=rf.get("workday_facets"), workday_max_results=rf.get("workday_max_results"),
+            ).fetch()
             sample = [{"title": job.title, "location": job.location} for job in jobs[:5]]
             client.table("role_radar_company_tests").update({"status": "passed", "fetched_count": len(jobs), "sample_jobs": sample, "tested_at": datetime.now(UTC).isoformat()}).eq("id", test["id"]).eq("user_id", user_id).execute()
             print(f"Test passed for {source['name']}: {len(jobs)} jobs", flush=True)

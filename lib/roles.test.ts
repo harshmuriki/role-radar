@@ -14,6 +14,7 @@ import {
   shortLocation,
   sortRoles,
   stepSelection,
+  currentDaysAgo,
   type RoleJob,
 } from "./roles";
 
@@ -197,5 +198,33 @@ describe("match ranking", () => {
     const filters = { ...DEFAULT_ROLE_FILTERS, types: [] };
     expect(matchesRoleFilters(job({ postedDaysAgo: null }), { ...filters, maxAge: 90 }, {})).toBe(true);
     expect(matchesRoleFilters(job({ postedDaysAgo: null }), { ...filters, maxAge: 30 }, {})).toBe(false);
+  });
+});
+
+describe("bug fixes", () => {
+  it("continues from the triaged row's position instead of jumping to the top", () => {
+    // "b" was at index 1 and just got hidden.
+    expect(stepSelection(["a", "c", "d"], "b", 1, 1)).toBe("c");
+    expect(stepSelection(["a", "c", "d"], "b", -1, 1)).toBe("a");
+    expect(stepSelection(["a"], "b", 1, 5)).toBe("a");
+    expect(stepSelection(["a", "c"], "b", 1)).toBe("a");
+  });
+  it("puts all of today's roles in one day group", () => {
+    const groups = groupRoles([job({ id: "1", postedDaysAgo: 0 }), job({ id: "2", postedDaysAgo: -1 })], "day");
+    expect(groups).toHaveLength(1);
+    expect(groups[0].jobs).toHaveLength(2);
+  });
+});
+
+describe("currentDaysAgo", () => {
+  const now = Date.parse("2026-12-19T12:00:00Z");
+  it("counts from the posting date as of now", () => {
+    expect(currentDaysAgo("2026-12-16T09:00:00Z", 0, "2026-12-16T10:00:00Z", now)).toBe(3);
+  });
+  it("ages a dateless stored value by the time since the scan", () => {
+    expect(currentDaysAgo(null, 2, "2026-12-17T12:00:00Z", now)).toBe(4);
+  });
+  it("keeps undated roles undated", () => {
+    expect(currentDaysAgo(null, null, "2026-12-17T12:00:00Z", now)).toBeNull();
   });
 });
